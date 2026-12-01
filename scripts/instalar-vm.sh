@@ -50,6 +50,17 @@ fi
 
 if [[ -z "${DB_PASSWORD:-}" || "$DB_PASSWORD" == "change-this-local-password" ]]; then
     DB_PASSWORD="$(openssl rand -hex 24)"
+    if [[ -f "$ENV_FILE" ]]; then
+        TEMP_ENV="$(mktemp)"
+        awk -v pass="$DB_PASSWORD" '
+            /^TRAINHUB_DB_PASS=/ { print "TRAINHUB_DB_PASS=" pass; updated=1; next }
+            { print }
+            END { if (!updated) print "TRAINHUB_DB_PASS=" pass }
+        ' "$ENV_FILE" > "$TEMP_ENV"
+        cat "$TEMP_ENV" > "$ENV_FILE"
+        rm -f -- "$TEMP_ENV"
+        TEMP_ENV=""
+    else
     APP_HOST="$(hostname -I 2>/dev/null | awk '{print $1}')"
     APP_HOST="${APP_HOST:-localhost}"
     APP_PATH="$(basename "$PROJECT_DIR")"
@@ -67,6 +78,7 @@ APP_URL=http://$APP_HOST/$APP_PATH
 TRAINHUB_MAIL_ENABLED=0
 TRAINHUB_MAIL_FROM=no-reply@example.com
 EOF
+    fi
 fi
 
 echo "Preparando usuário e banco PostgreSQL..."
