@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+storage/
+.agents/
+skills-lock.json
+uploads/*
+!uploads/*/.gitkeep
+*.log
+*.dump
+*.backup

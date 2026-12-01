@@ -1,0 +1,650 @@
+/* Regras gerais: o navegador controla o zoom normalmente. */
+html,
+body {
+    width: 100%;
+    min-width: 0;
+}
+
+main.max-w-4xl,
+main.max-w-5xl,
+main.max-w-6xl {
+    width: 100% !important;
+    max-width: none !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding-left: 4% !important;
+    padding-right: 4% !important;
+}
+
+/* Tela inicial: uma composição única para desktop e notebook.
+   As medidas são fixas para o zoom 90%, 100% etc. aumentar/diminuir
+   os elementos de forma natural, sem trocar o layout inteiro. */
+body:has(#lista-cursos) {
+    overflow-x: hidden;
+    background: #2a3140;
+}
+
+body:has(#lista-cursos) .topo {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 8px;
+    border-bottom: 1px solid #2f343e;
+    background: #34373c;
+    box-shadow: none;
+}
+
+body:has(#lista-cursos) .logo,
+body:has(#lista-cursos) .logo img {
+    width: 28px;
+    height: 28px;
+}
+
+body:has(#lista-cursos) .cabecalho {
+    display: none !important;
+}
+
+body:has(#lista-cursos) .dashboard-link {
+    top: 4px;
+    left: 71% !important;
+    padding: 5px 10px;
+    border-radius: 11px;
+    background: #1e2430;
+    font-size: 13px;
+}
+
+body:has(#lista-cursos) .usuario {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+}
+
+body:has(#lista-cursos) .avatar {
+    width: 31px;
+    height: 31px;
+    overflow: hidden;
+    background: #05070c !important;
+}
+
+body:has(#lista-cursos) .avatar:before {
+    content: '';
+    position: absolute;
+    top: 5px;
+    left: 9px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #9fa5b0;
+}
+
+body:has(#lista-cursos) .avatar:after {
+    content: '';
+    position: absolute;
+    bottom: 3px;
+    left: 5px;
+    width: 18px;
+    height: 10px;
+    border-radius: 12px 12px 4px 4px;
+    background: #9fa5b0;
+}
+
+body:has(#lista-cursos) .conteudo {
+    width: 84% !important;
+    max-width: none !important;
+    margin: 0 auto !important;
+    padding: 20px 0 48px !important;
+    transform: none;
+}
+
+body:has(#lista-cursos) .cartao {
+    padding: 14px 18px 22px;
+    border-radius: 13px;
+    background: #3a4356;
+    box-shadow: none;
+}
+
+body:has(#lista-cursos) .secao-topo {
+    min-height: 22px;
+    margin-bottom: 10px;
+}
+
+body:has(#lista-cursos) .secao-topo h2 {
+    font-size: 13px;
+    font-weight: 400;
+}
+
+body:has(#lista-cursos) .filtros {
+    width: auto !important;
+    gap: 8px;
+}
+
+body:has(#lista-cursos) .busca {
+    flex: 0 0 115px !important;
+    width: 115px;
+    height: 22px;
+    padding: 3px 8px 3px 21px;
+    border-radius: 12px;
+    background: #272d3c;
+    font-size: 12px;
+}
+
+body:has(#lista-cursos) .select {
+    flex: 0 0 70px;
+    width: 70px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 12px;
+    background: #1e2430;
+    font-size: 12px;
+}
+
+body:has(#lista-cursos) .cursos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px;
+    transform: none;
+}
+
+body:has(#lista-cursos) .curso-capa {
+    height: 115px;
+    padding: 0;
+    border-radius: 9px;
+    background: #1e2430;
+}
+
+body:has(#lista-cursos) .curso-capa:before {
+    display: none;
+}
+
+body:has(#lista-cursos) .curso-capa h3,
+body:has(#lista-cursos) .link-curso {
+    display: none;
+}
+
+body:has(#lista-cursos) .curso-rodape {
+    justify-content: flex-start;
+    margin-top: 6px;
+    font-size: 12px;
+}
+
+body:has(#lista-cursos) .concluido {
+    color: #34c759;
+}
+
+body:has(#lista-cursos) .andamento {
+    color: #ffcc00;
+}
+
+body:has(#lista-cursos) .encerrado {
+    color: #ff383c;
+}
+
+body:has(#lista-cursos) .progresso-circulo {
+    right: 8px;
+    bottom: 7px;
+    width: 34px;
+    height: 34px;
+    background: #1e2430;
+    border-width: 4px;
+    border-color: #002aff;
+    font-size: 11px;
+}
+
+body:has(#lista-cursos) .progresso-circulo.zero {
+    border-color: #aeb1b8;
+}
+
+body:has(#lista-cursos) .areas {
+    margin-top: 28px;
+    padding: 14px 18px 24px;
+}
+
+body:has(#lista-cursos) .areas .secao-topo {
+    margin-bottom: 10px;
+}
+
+body:has(#lista-cursos) .areas .busca {
+    flex-basis: 108px !important;
+    width: 108px;
+}
+
+body:has(#lista-cursos) .areas .select {
+    flex-basis: 84px;
+    width: 84px;
+}
+
+body:has(#lista-cursos) .area-select {
+    position: relative;
+    z-index: 20;
+    flex: 0 0 84px;
+    width: 84px;
+    height: 22px;
+    padding: 0;
+    overflow: visible;
+}
+
+body:has(#lista-cursos) .area-select summary {
+    position: relative;
+    height: 22px;
+    padding: 0 19px 0 7px;
+    list-style: none;
+    color: #e8edf7;
+    line-height: 22px;
+    cursor: pointer;
+}
+
+body:has(#lista-cursos) .area-select summary::-webkit-details-marker {
+    display: none;
+}
+
+body:has(#lista-cursos) .area-select summary:after {
+    content: '';
+    position: absolute;
+    top: 7px;
+    right: 8px;
+    width: 7px;
+    height: 7px;
+    border-top: 2px solid #dbe2ee;
+    border-left: 2px solid #dbe2ee;
+    transform: rotate(45deg);
+}
+
+body:has(#lista-cursos) .area-select:not([open]) summary:after {
+    top: 3px;
+    transform: rotate(225deg);
+}
+
+body:has(#lista-cursos) .area-select-opcoes {
+    position: absolute;
+    top: 18px;
+    left: 0;
+    z-index: 30;
+    width: 84px;
+    padding: 2px 0;
+    border: 1px solid #858994;
+    border-radius: 7px;
+    background: #3c424d;
+}
+
+body:has(#lista-cursos) .area-select-opcoes button {
+    display: block;
+    width: 100%;
+    height: 16px;
+    padding: 0 6px;
+    border: 0;
+    background: transparent;
+    color: #e1e3e8;
+    font: 12px/16px Arial, Helvetica, sans-serif;
+    text-align: left;
+    cursor: pointer;
+}
+
+body:has(#lista-cursos) .area-select-opcoes button:hover,
+body:has(#lista-cursos) .area-select-opcoes button:focus-visible {
+    background: #505866;
+    outline: none;
+}
+
+body:has(#lista-cursos) .areas .filtros:after,
+body:has(#lista-cursos) section:not(.areas) .filtros:after {
+    width: 20px;
+    font-size: 17px;
+    text-align: center;
+    color: #dbe2ee;
+}
+
+body:has(#lista-cursos) section:not(.areas) .filtros:after {
+    content: '☰';
+}
+
+body:has(#lista-cursos) .areas .filtros:after {
+    content: '⊞';
+}
+
+body:has(#lista-cursos) .grade-areas {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 28px;
+    transform: none;
+}
+
+body:has(#lista-cursos) .area {
+    grid-template-columns: 107px 20px;
+    justify-content: start;
+    align-items: start;
+    gap: 8px;
+    min-width: 135px;
+    padding-left: 0;
+}
+
+body:has(#lista-cursos) .area > div {
+    position: relative;
+    width: 107px;
+    height: 39px;
+}
+
+body:has(#lista-cursos) .area > div > .tag {
+    position: absolute;
+    top: 21px;
+    margin-left: 0;
+}
+
+body:has(#lista-cursos) .area > div > .tag:first-of-type {
+    left: 109px;
+}
+
+body:has(#lista-cursos) .area > div > .tag:nth-of-type(2) {
+    left: 145px;
+}
+
+body:has(#lista-cursos) .area-capa {
+    width: 107px;
+    height: 39px;
+    padding: 0 10px;
+    border-radius: 7px;
+}
+
+body:has(#lista-cursos) .area-capa span {
+    color: #fff;
+    font-size: 15px;
+}
+
+body:has(#lista-cursos) .estrela {
+    align-self: start;
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    color: #fff;
+    font-size: 17px !important;
+    line-height: 18px;
+}
+
+body:has(#lista-cursos) .item-area:first-child .estrela {
+    color: #ffcc00;
+}
+
+body:has(#lista-cursos) .tag {
+    height: 16px;
+    padding: 2px 5px;
+    border-radius: 8px;
+    background: #727989;
+    font-size: 9px;
+    line-height: 12px;
+}
+
+/* A adaptação fica restrita a telas realmente pequenas. */
+@media (max-width: 600px) {
+    body:has(#lista-cursos) .conteudo {
+        width: calc(100% - 28px) !important;
+        padding-top: 20px !important;
+    }
+
+    body:has(#lista-cursos) .cursos,
+    body:has(#lista-cursos) .grade-areas {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px 12px;
+    }
+
+    body:has(#lista-cursos) .area {
+        min-width: 135px;
+    }
+
+    body:has(#lista-cursos) .secao-topo {
+        gap: 8px;
+    }
+}
+
+@media (max-width: 450px) {
+    body:has(#lista-cursos) .dashboard-link {
+        left: 50% !important;
+    }
+
+    body:has(#lista-cursos) .cursos,
+    body:has(#lista-cursos) .grade-areas {
+        grid-template-columns: 1fr;
+    }
+
+    body:has(#lista-cursos) .secao-topo {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    body:has(#lista-cursos) .filtros {
+        align-self: flex-end;
+    }
+}
+
+/* Novo tamanho-base da referência: o que era visto em 175% passa a ser
+   o tamanho de 100%. As medidas continuam em px, então o zoom do navegador
+   segue aumentando e diminuindo normalmente a partir desta base. */
+@media (min-width: 601px) {
+    body:has(#lista-cursos) {
+        --home-scale: 1.75;
+    }
+
+    body:has(#lista-cursos) .topo {
+        height: calc(36px * var(--home-scale));
+        min-height: calc(36px * var(--home-scale));
+        padding: 0 calc(8px * var(--home-scale));
+        border-bottom-width: calc(1px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .logo,
+    body:has(#lista-cursos) .logo img {
+        width: calc(28px * var(--home-scale));
+        height: calc(28px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .dashboard-link {
+        top: calc(4px * var(--home-scale));
+        padding: calc(5px * var(--home-scale)) calc(10px * var(--home-scale));
+        border-radius: calc(11px * var(--home-scale));
+        font-size: calc(13px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .usuario {
+        top: calc(2px * var(--home-scale));
+        right: calc(4px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .avatar {
+        width: calc(31px * var(--home-scale));
+        height: calc(31px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .avatar:before {
+        top: calc(5px * var(--home-scale));
+        left: calc(9px * var(--home-scale));
+        width: calc(10px * var(--home-scale));
+        height: calc(10px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .avatar:after {
+        bottom: calc(3px * var(--home-scale));
+        left: calc(5px * var(--home-scale));
+        width: calc(18px * var(--home-scale));
+        height: calc(10px * var(--home-scale));
+        border-radius: calc(12px * var(--home-scale)) calc(12px * var(--home-scale)) calc(4px * var(--home-scale)) calc(4px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .conteudo {
+        padding-top: calc(20px * var(--home-scale)) !important;
+        padding-bottom: calc(48px * var(--home-scale)) !important;
+    }
+
+    body:has(#lista-cursos) .cartao {
+        padding: calc(14px * var(--home-scale)) calc(18px * var(--home-scale)) calc(22px * var(--home-scale));
+        border-radius: calc(13px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .secao-topo {
+        min-height: calc(22px * var(--home-scale));
+        margin-bottom: calc(10px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .secao-topo h2 {
+        font-size: calc(13px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .filtros {
+        gap: calc(8px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .busca {
+        flex-basis: calc(115px * var(--home-scale)) !important;
+        width: calc(115px * var(--home-scale));
+        height: calc(22px * var(--home-scale));
+        padding: calc(3px * var(--home-scale)) calc(8px * var(--home-scale)) calc(3px * var(--home-scale)) calc(21px * var(--home-scale));
+        border-radius: calc(12px * var(--home-scale));
+        font-size: calc(12px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .select {
+        flex-basis: calc(70px * var(--home-scale));
+        width: calc(70px * var(--home-scale));
+        height: calc(22px * var(--home-scale));
+        padding: 0 calc(7px * var(--home-scale));
+        border-radius: calc(12px * var(--home-scale));
+        font-size: calc(12px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .cursos {
+        gap: calc(28px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .curso-capa {
+        height: calc(115px * var(--home-scale));
+        border-radius: calc(9px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .curso-rodape {
+        margin-top: calc(6px * var(--home-scale));
+        font-size: calc(12px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .progresso-circulo {
+        right: calc(8px * var(--home-scale));
+        bottom: calc(7px * var(--home-scale));
+        width: calc(34px * var(--home-scale));
+        height: calc(34px * var(--home-scale));
+        border-width: calc(4px * var(--home-scale));
+        font-size: calc(11px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .areas {
+        margin-top: calc(28px * var(--home-scale));
+        padding: calc(14px * var(--home-scale)) calc(18px * var(--home-scale)) calc(24px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .areas .secao-topo,
+    body:has(#lista-cursos) .areas .filtros {
+        gap: calc(8px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .areas .secao-topo {
+        margin-bottom: calc(10px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .areas .busca {
+        flex-basis: calc(108px * var(--home-scale)) !important;
+        width: calc(108px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .areas .select,
+    body:has(#lista-cursos) .area-select {
+        flex-basis: calc(84px * var(--home-scale));
+        width: calc(84px * var(--home-scale));
+        height: calc(22px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .area-select summary {
+        height: calc(22px * var(--home-scale));
+        padding: 0 calc(19px * var(--home-scale)) 0 calc(7px * var(--home-scale));
+        line-height: calc(22px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .area-select summary:after {
+        top: calc(7px * var(--home-scale));
+        right: calc(8px * var(--home-scale));
+        width: calc(7px * var(--home-scale));
+        height: calc(7px * var(--home-scale));
+        border-top-width: calc(2px * var(--home-scale));
+        border-left-width: calc(2px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .area-select:not([open]) summary:after {
+        top: calc(3px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .area-select-opcoes {
+        top: calc(18px * var(--home-scale));
+        width: calc(84px * var(--home-scale));
+        padding: calc(2px * var(--home-scale)) 0;
+        border-width: calc(1px * var(--home-scale));
+        border-radius: calc(7px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .area-select-opcoes button {
+        height: calc(16px * var(--home-scale));
+        padding: 0 calc(6px * var(--home-scale));
+        font-size: calc(12px * var(--home-scale));
+        line-height: calc(16px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .areas .filtros:after,
+    body:has(#lista-cursos) section:not(.areas) .filtros:after {
+        width: calc(20px * var(--home-scale));
+        font-size: calc(17px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .grade-areas {
+        gap: calc(10px * var(--home-scale)) calc(28px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .area {
+        grid-template-columns: calc(107px * var(--home-scale)) calc(20px * var(--home-scale));
+        gap: calc(8px * var(--home-scale));
+        min-width: calc(135px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .area > div {
+        width: calc(107px * var(--home-scale));
+        height: calc(39px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .area > div > .tag {
+        top: calc(21px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .area > div > .tag:first-of-type {
+        left: calc(109px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .area > div > .tag:nth-of-type(2) {
+        left: calc(145px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .area-capa {
+        width: calc(107px * var(--home-scale));
+        height: calc(39px * var(--home-scale));
+        padding: 0 calc(10px * var(--home-scale));
+        border-radius: calc(7px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .area-capa span {
+        font-size: calc(15px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .estrela {
+        width: calc(18px * var(--home-scale));
+        height: calc(18px * var(--home-scale));
+        margin-top: calc(2px * var(--home-scale));
+        font-size: calc(17px * var(--home-scale)) !important;
+        line-height: calc(18px * var(--home-scale));
+    }
+
+    body:has(#lista-cursos) .tag {
+        height: calc(16px * var(--home-scale));
+        padding: calc(2px * var(--home-scale)) calc(5px * var(--home-scale));
+        border-radius: calc(8px * var(--home-scale));
+        font-size: calc(9px * var(--home-scale));
+        line-height: calc(12px * var(--home-scale));
+    }
+}
