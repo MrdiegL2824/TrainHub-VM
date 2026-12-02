@@ -112,6 +112,35 @@ else
     echo "Schema existente detectado; os dados atuais serão preservados."
 fi
 
+echo "Ajustando permissões do banco para o usuário da aplicação..."
+run_as_user postgres psql -d "$DB_NAME" -v ON_ERROR_STOP=1 <<'SQL'
+GRANT USAGE, CREATE ON SCHEMA public TO trainhub;
+DO $$
+DECLARE
+    objeto RECORD;
+BEGIN
+    FOR objeto IN
+        SELECT tablename
+        FROM pg_tables
+        WHERE schemaname = 'public' AND tableowner <> 'trainhub'
+    LOOP
+        EXECUTE format('ALTER TABLE public.%I OWNER TO trainhub', objeto.tablename);
+    END LOOP;
+
+    FOR objeto IN
+        SELECT c.relname AS sequencename
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public'
+          AND c.relkind = 'S'
+          AND pg_get_userbyid(c.relowner) <> 'trainhub'
+    LOOP
+        EXECUTE format('ALTER SEQUENCE public.%I OWNER TO trainhub', objeto.sequencename);
+    END LOOP;
+END
+$$;
+SQL
+
 run_privileged chown root:www-data "$ENV_FILE"
 run_privileged chmod 640 "$ENV_FILE"
 run_privileged install -d -o www-data -g www-data -m 750 "$PROJECT_DIR/uploads"
