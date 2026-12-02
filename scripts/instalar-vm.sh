@@ -29,6 +29,16 @@ run_privileged() {
     fi
 }
 
+run_as_user() {
+    local target_user="$1"
+    shift
+    if [[ "${EUID}" -eq 0 ]]; then
+        runuser -u "$target_user" -- "$@"
+    else
+        sudo -u "$target_user" -- "$@"
+    fi
+}
+
 if ! command -v apt-get >/dev/null 2>&1; then
     echo "Este instalador requer Ubuntu/Debian com apt." >&2
     exit 1
@@ -84,18 +94,18 @@ EOF
 fi
 
 echo "Preparando usuário e banco PostgreSQL..."
-run_privileged -u postgres psql -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$DB_USER') THEN CREATE ROLE $DB_USER LOGIN; END IF; END \$\$;"
-run_privileged -u postgres psql -v ON_ERROR_STOP=1 -v db_password="$DB_PASSWORD" -c "ALTER ROLE $DB_USER WITH LOGIN PASSWORD :'db_password';"
+run_as_user postgres psql -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$DB_USER') THEN CREATE ROLE $DB_USER LOGIN; END IF; END \$\$;"
+run_as_user postgres psql -v ON_ERROR_STOP=1 -v db_password="$DB_PASSWORD" -c "ALTER ROLE $DB_USER WITH LOGIN PASSWORD :'db_password';"
 
-DB_EXISTS="$(run_privileged -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'")"
+DB_EXISTS="$(run_as_user postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'")"
 if [[ "$DB_EXISTS" != "1" ]]; then
-    run_privileged -u postgres createdb --owner="$DB_USER" "$DB_NAME"
+    run_as_user postgres createdb --owner="$DB_USER" "$DB_NAME"
 fi
 
-HAS_SCHEMA="$(run_privileged -u postgres psql -d "$DB_NAME" -tAc "SELECT to_regclass('public.usuarios') IS NOT NULL")"
+HAS_SCHEMA="$(run_as_user postgres psql -d "$DB_NAME" -tAc "SELECT to_regclass('public.usuarios') IS NOT NULL")"
 if [[ "$HAS_SCHEMA" != "t" ]]; then
     echo "Criando as tabelas iniciais..."
-    run_privileged -u postgres psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$SCHEMA_FILE"
+    run_as_user postgres psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$SCHEMA_FILE"
 else
     echo "Schema existente detectado; os dados atuais serão preservados."
 fi
@@ -131,10 +141,10 @@ run_privileged systemctl reload apache2
 rm -f -- "$TEMP_APACHE_CONF"
 TEMP_APACHE_CONF=""
 
-ADMIN_EXISTS="$(run_privileged -u postgres psql -d "$DB_NAME" -tAc "SELECT EXISTS (SELECT 1 FROM usuarios WHERE perfil = 'admin')")"
+ADMIN_EXISTS="$(run_as_user postgres psql -d "$DB_NAME" -tAc "SELECT EXISTS (SELECT 1 FROM usuarios WHERE perfil = 'admin')")"
 if [[ "$ADMIN_EXISTS" != "t" ]]; then
     echo "Crie a conta inicial de administrador:"
-    run_privileged -u www-data php "$PROJECT_DIR/banco/criar-admin.php"
+    run_as_user www-data php "$PROJECT_DIR/banco/criar-admin.php"
 else
     echo "Administrador existente detectado; nenhuma conta foi alterada."
 fi
