@@ -21,11 +21,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [[ "${EUID}" -eq 0 ]]; then
-    SUDO=""
-else
-    SUDO="sudo"
-fi
+run_privileged() {
+    if [[ "${EUID}" -eq 0 ]]; then
+        "$@"
+    else
+        sudo "$@"
+    fi
+}
 
 if ! command -v apt-get >/dev/null 2>&1; then
     echo "Este instalador requer Ubuntu/Debian com apt." >&2
@@ -33,9 +35,9 @@ if ! command -v apt-get >/dev/null 2>&1; then
 fi
 
 echo "Instalando Apache, PHP e PostgreSQL local..."
-$SUDO apt-get update
-$SUDO apt-get install -y apache2 postgresql php libapache2-mod-php php-pgsql php-mbstring php-xml php-curl
-$SUDO systemctl enable --now apache2 postgresql
+run_privileged apt-get update
+run_privileged apt-get install -y apache2 postgresql php libapache2-mod-php php-pgsql php-mbstring php-xml php-curl
+run_privileged systemctl enable --now apache2 postgresql
 
 if [[ ! -f "$SCHEMA_FILE" ]]; then
     echo "Schema não encontrado: $SCHEMA_FILE" >&2
@@ -82,32 +84,32 @@ EOF
 fi
 
 echo "Preparando usuário e banco PostgreSQL..."
-$SUDO -u postgres psql -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$DB_USER') THEN CREATE ROLE $DB_USER LOGIN; END IF; END \$\$;"
-$SUDO -u postgres psql -v ON_ERROR_STOP=1 -v db_password="$DB_PASSWORD" -c "ALTER ROLE $DB_USER WITH LOGIN PASSWORD :'db_password';"
+run_privileged -u postgres psql -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$DB_USER') THEN CREATE ROLE $DB_USER LOGIN; END IF; END \$\$;"
+run_privileged -u postgres psql -v ON_ERROR_STOP=1 -v db_password="$DB_PASSWORD" -c "ALTER ROLE $DB_USER WITH LOGIN PASSWORD :'db_password';"
 
-DB_EXISTS="$($SUDO -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'")"
+DB_EXISTS="$(run_privileged -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'")"
 if [[ "$DB_EXISTS" != "1" ]]; then
-    $SUDO -u postgres createdb --owner="$DB_USER" "$DB_NAME"
+    run_privileged -u postgres createdb --owner="$DB_USER" "$DB_NAME"
 fi
 
-HAS_SCHEMA="$($SUDO -u postgres psql -d "$DB_NAME" -tAc "SELECT to_regclass('public.usuarios') IS NOT NULL")"
+HAS_SCHEMA="$(run_privileged -u postgres psql -d "$DB_NAME" -tAc "SELECT to_regclass('public.usuarios') IS NOT NULL")"
 if [[ "$HAS_SCHEMA" != "t" ]]; then
     echo "Criando as tabelas iniciais..."
-    $SUDO -u postgres psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$SCHEMA_FILE"
+    run_privileged -u postgres psql -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$SCHEMA_FILE"
 else
     echo "Schema existente detectado; os dados atuais serão preservados."
 fi
 
-$SUDO chown root:www-data "$ENV_FILE"
-$SUDO chmod 640 "$ENV_FILE"
-$SUDO install -d -o www-data -g www-data -m 750 "$PROJECT_DIR/uploads"
+run_privileged chown root:www-data "$ENV_FILE"
+run_privileged chmod 640 "$ENV_FILE"
+run_privileged install -d -o www-data -g www-data -m 750 "$PROJECT_DIR/uploads"
 
 if [[ "$PROJECT_DIR" == /var/www/html/* ]]; then
-    $SUDO chown root:www-data "$PROJECT_DIR"
-    $SUDO chmod 750 "$PROJECT_DIR"
-    $SUDO find "$PROJECT_DIR" -type d -exec chmod 750 {} +
-    $SUDO find "$PROJECT_DIR" -type f -exec chmod 640 {} +
-    $SUDO chmod 640 "$ENV_FILE"
+    run_privileged chown -R root:www-data "$PROJECT_DIR"
+    run_privileged chmod 750 "$PROJECT_DIR"
+    run_privileged find "$PROJECT_DIR" -type d -exec chmod 750 {} +
+    run_privileged find "$PROJECT_DIR" -type f -exec chmod 640 {} +
+    run_privileged chmod 640 "$ENV_FILE"
 fi
 
 TEMP_APACHE_CONF="$(mktemp)"
@@ -122,17 +124,17 @@ cat > "$TEMP_APACHE_CONF" <<EOF
     Require all denied
 </Directory>
 EOF
-$SUDO install -m 644 "$TEMP_APACHE_CONF" /etc/apache2/conf-available/trainhub-vm.conf
-$SUDO a2enconf trainhub-vm >/dev/null
-$SUDO apache2ctl configtest
-$SUDO systemctl reload apache2
+run_privileged install -m 644 "$TEMP_APACHE_CONF" /etc/apache2/conf-available/trainhub-vm.conf
+run_privileged a2enconf trainhub-vm >/dev/null
+run_privileged apache2ctl configtest
+run_privileged systemctl reload apache2
 rm -f -- "$TEMP_APACHE_CONF"
 TEMP_APACHE_CONF=""
 
-ADMIN_EXISTS="$($SUDO -u postgres psql -d "$DB_NAME" -tAc "SELECT EXISTS (SELECT 1 FROM usuarios WHERE perfil = 'admin')")"
+ADMIN_EXISTS="$(run_privileged -u postgres psql -d "$DB_NAME" -tAc "SELECT EXISTS (SELECT 1 FROM usuarios WHERE perfil = 'admin')")"
 if [[ "$ADMIN_EXISTS" != "t" ]]; then
     echo "Crie a conta inicial de administrador:"
-    $SUDO -u www-data php "$PROJECT_DIR/banco/criar-admin.php"
+    run_privileged -u www-data php "$PROJECT_DIR/banco/criar-admin.php"
 else
     echo "Administrador existente detectado; nenhuma conta foi alterada."
 fi
