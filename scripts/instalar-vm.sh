@@ -95,7 +95,9 @@ fi
 
 echo "Preparando usuário e banco PostgreSQL..."
 run_as_user postgres psql -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$DB_USER') THEN CREATE ROLE $DB_USER LOGIN; END IF; END \$\$;"
-run_as_user postgres psql -v ON_ERROR_STOP=1 -v db_password="$DB_PASSWORD" -c "ALTER ROLE $DB_USER WITH LOGIN PASSWORD :'db_password';"
+run_as_user postgres psql -v ON_ERROR_STOP=1 -v db_password="$DB_PASSWORD" <<'SQL'
+ALTER ROLE trainhub WITH LOGIN PASSWORD :'db_password';
+SQL
 
 DB_EXISTS="$(run_as_user postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'")"
 if [[ "$DB_EXISTS" != "1" ]]; then
