@@ -216,7 +216,7 @@ $stmt = $pdo->prepare('SELECT ta.nota, ta.aprovado, ta.finalizado_em, av.titulo,
 $stmt->execute([$usuarioId]); $historico = $stmt->fetchAll();
 $visaoAvaliacaoUnica = !$ehAdmin && $avaliacaoId > 0;
 ?><!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TrainHub - Avaliações</title><link rel="stylesheet" href="css/app.css?v=1.0"><style>.avaliacao-card{display:grid;gap:10px}.pergunta{padding:16px;border-radius:11px;background:var(--th-card)}.alternativa{display:flex;gap:9px;align-items:flex-start;margin-top:9px;color:var(--th-muted)}.alternativa input{margin-top:2px}.resultado{padding:22px;text-align:center}.resultado strong{display:block;font-size:34px}.questoes-admin{display:grid;gap:10px;margin-top:15px}.correta{color:var(--th-green)}</style></head>
+<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TrainHub - Avaliações</title><link rel="stylesheet" href="css/app.css?v=1.0"><style>.avaliacao-card{display:grid;gap:10px}.pergunta{padding:16px;border:2px solid transparent;border-radius:11px;background:var(--th-card)}.pergunta.sem-resposta{border-color:#ef4444;box-shadow:0 0 0 1px rgba(239,68,68,.3)}.pergunta.sem-resposta legend,.pergunta.sem-resposta .alternativa{color:#ff7777}.pergunta.sem-resposta input{accent-color:#ef4444;outline:1px solid #ef4444}.alternativa{display:flex;gap:9px;align-items:flex-start;margin-top:9px;color:var(--th-muted)}.alternativa input{margin-top:2px}.resultado{padding:22px;text-align:center}.resultado strong{display:block;font-size:34px}.questoes-admin{display:grid;gap:10px;margin-top:15px}.correta{color:var(--th-green)}</style></head>
 <body><header class="th-topbar"><a class="th-logo" href="inicio.php"><img src="assets/logo.png" alt="TrainHub"></a><a class="th-avatar" href="perfil.php">●</a></header><main class="th-shell"><a class="th-back" href="<?php echo $ehAdmin ? 'dashboard.php' : 'inicio.php'; ?>">←</a><div class="th-heading"><div><h1>Avaliações</h1><p><?php echo $ehAdmin ? 'Crie avaliações e acompanhe os resultados.' : 'Responda às avaliações dos seus treinamentos.'; ?></p></div></div>
 <?php if ($erro !== ''): ?><p class="th-alert th-alert-error"><?php echo esc($erro); ?></p><?php endif; ?><?php if ($sucesso !== ''): ?><p class="th-alert th-alert-success"><?php echo esc($sucesso); ?></p><?php endif; ?>
 <?php if ($resultado): ?><section class="th-panel resultado"><strong><?php echo number_format((float) $resultado['nota'], 1, ',', ''); ?></strong><p><?php echo $resultado['acertos']; ?> de <?php echo $resultado['total']; ?> respostas corretas</p><span class="th-badge <?php echo $resultado['aprovado'] ? 'th-badge-success' : 'th-badge-danger'; ?>"><?php echo $resultado['aprovado'] ? 'Aprovado' : 'Reprovado'; ?></span></section><?php endif; ?>
@@ -268,6 +268,7 @@ $visaoAvaliacaoUnica = !$ehAdmin && $avaliacaoId > 0;
     if (!form) return;
     form = form.form;
     form.id = 'prova-form';
+    form.noValidate = true;
     var csrf = form.querySelector('input[name="csrf_token"]');
     var assessment = form.querySelector('input[name="avaliacao_id"]');
     if (!csrf || !assessment) return;
@@ -390,13 +391,29 @@ $visaoAvaliacaoUnica = !$ehAdmin && $avaliacaoId > 0;
         event.preventDefault();
         event.returnValue = '';
     });
+    form.addEventListener('change', function (event) {
+        var pergunta = event.target.closest('fieldset.pergunta');
+        if (pergunta && event.target.checked) pergunta.classList.remove('sem-resposta');
+    });
     form.addEventListener('submit', function (event) {
+        event.preventDefault();
         if (!ativo || bloqueadoPorSaida || !document.fullscreenElement) {
-            event.preventDefault();
             window.alert('Retorne à tela cheia para finalizar a avaliação.');
             return;
         }
+        var perguntas = Array.from(form.querySelectorAll('fieldset.pergunta'));
+        var pendentes = perguntas.filter(function (pergunta) { return !pergunta.querySelector('input[type="radio"]:checked'); });
+        perguntas.forEach(function (pergunta) { pergunta.classList.toggle('sem-resposta', pendentes.indexOf(pergunta) !== -1); });
+        var confirmar = window.confirm('Tem certeza de que deseja finalizar a avaliação? Depois de finalizar, não será possível alterar as respostas.');
+        if (!confirmar) return;
+        if (pendentes.length) {
+            window.alert('Ainda faltam respostas. As questões pendentes estão destacadas em vermelho.');
+            pendentes[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+            pendentes[0].querySelector('input[type="radio"]')?.focus();
+            return;
+        }
         finalizando = true;
+        HTMLFormElement.prototype.submit.call(form);
     });
 
     document.addEventListener('contextmenu', function (event) {
