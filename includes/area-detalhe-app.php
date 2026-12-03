@@ -93,7 +93,7 @@ $continuarUrl = $continuarId > 0 ? 'aula-template.php?id=' . $continuarId : ($tr
 <body>
 <header class="th-topbar"><a class="th-logo" href="inicio.php" title="Voltar para a área inicial"><img src="assets/logo.png" alt="TrainHub"></a><a class="th-avatar" href="perfil.php" aria-label="Perfil">●</a></header>
 <main class="th-shell">
-    <a class="th-back" href="inicio.php" onclick="if(history.length>1){history.back();return false;}" aria-label="Voltar">←</a>
+    <a class="th-back" href="inicio.php" aria-label="Voltar">←</a>
     <section class="area-hero">
         <article class="th-panel area-intro">
             <span class="th-badge"><?php echo count($treinamentos); ?> treinamento<?php echo count($treinamentos) === 1 ? '' : 's'; ?></span>

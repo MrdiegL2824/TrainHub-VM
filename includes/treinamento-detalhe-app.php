@@ -68,7 +68,7 @@ $avaliacoes = $stmt->fetchAll();
 <body>
 <header class="th-topbar"><a class="th-logo" href="inicio.php"><img src="assets/logo.png" alt="TrainHub"></a><a class="th-avatar" href="perfil.php" aria-label="Perfil">●</a></header>
 <main class="th-shell">
-    <a class="th-back" href="<?php echo temPerfil('admin') ? 'treinamentos.php' : 'inicio.php'; ?>" onclick="if(history.length>1){history.back();return false;}" aria-label="Voltar">←</a>
+    <a class="th-back" href="<?php echo temPerfil('admin') ? 'treinamentos.php' : 'inicio.php'; ?>" aria-label="Voltar">←</a>
     <section class="curso-hero">
         <article class="th-panel curso-intro">
             <span class="th-badge"><?php echo esc($treinamento['area_nome']); ?></span>

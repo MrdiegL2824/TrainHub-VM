@@ -69,7 +69,7 @@ $iconeMaterial = static function (string $tipo): array {
 <body>
 <header class="th-topbar"><a class="th-logo" href="inicio.php"><img src="assets/logo.png" alt="TrainHub"></a><a class="th-avatar" href="perfil.php" aria-label="Perfil">●</a></header>
 <main class="th-shell">
-    <a class="th-back" href="treinamento-detalhe.php?id=<?php echo (int) $aula['treinamento_id']; ?>" onclick="if(history.length>1){history.back();return false;}" aria-label="Voltar">←</a>
+    <a class="th-back" href="treinamento-detalhe.php?id=<?php echo (int) $aula['treinamento_id']; ?>" aria-label="Voltar">←</a>
     <?php if (isset($_GET['progresso'])): ?><p class="th-alert th-alert-success">Progresso atualizado.</p><?php endif; ?>
     <?php if (isset($_GET['erro'])): ?><p class="th-alert th-alert-error">Não foi possível atualizar o progresso.</p><?php endif; ?>
     <div class="aula-layout">
