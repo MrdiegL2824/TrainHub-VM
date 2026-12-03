@@ -216,7 +216,7 @@ $stmt = $pdo->prepare('SELECT ta.nota, ta.aprovado, ta.finalizado_em, av.titulo,
 $stmt->execute([$usuarioId]); $historico = $stmt->fetchAll();
 $visaoAvaliacaoUnica = !$ehAdmin && $avaliacaoId > 0;
 ?><!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TrainHub - Avaliações</title><link rel="stylesheet" href="css/app.css?v=1.0"><style>.avaliacao-card{display:grid;gap:10px}.pergunta{padding:16px;border:2px solid transparent;border-radius:11px;background:var(--th-card)}.pergunta.sem-resposta{border-color:#ef4444;box-shadow:0 0 0 1px rgba(239,68,68,.3)}.pergunta.sem-resposta legend,.pergunta.sem-resposta .alternativa{color:#ff7777}.pergunta.sem-resposta input{accent-color:#ef4444;outline:1px solid #ef4444}.alternativa{display:flex;gap:9px;align-items:flex-start;margin-top:9px;color:var(--th-muted)}.alternativa input{margin-top:2px}.resultado{padding:22px;text-align:center}.resultado strong{display:block;font-size:34px}.questoes-admin{display:grid;gap:10px;margin-top:15px}.correta{color:var(--th-green)}</style></head>
+<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TrainHub - Avaliações</title><link rel="stylesheet" href="css/app.css?v=1.0"><style>.avaliacao-card{display:grid;gap:10px}.pergunta{padding:16px;border:2px solid transparent;border-radius:11px;background:var(--th-card)}.pergunta.sem-resposta{border-color:#ef4444;box-shadow:0 0 0 1px rgba(239,68,68,.3)}.pergunta.sem-resposta legend,.pergunta.sem-resposta .alternativa{color:#ff7777}.pergunta.sem-resposta input{accent-color:#ef4444;outline:1px solid #ef4444}.alternativa{display:flex;gap:9px;align-items:flex-start;margin-top:9px;color:var(--th-muted)}.alternativa input{margin-top:2px}.prova-rodape{display:flex;justify-content:flex-end;padding:16px 0}.prova-rodape button:disabled{opacity:.5;cursor:not-allowed}.prova-confirmacao{position:fixed;top:18px;right:18px;z-index:100001;width:min(360px,calc(100vw - 32px));padding:20px;border:1px solid rgba(255,255,255,.14);border-radius:14px;background:var(--th-panel,var(--th-card));color:var(--th-text);box-shadow:0 14px 44px rgba(0,0,0,.34)}.prova-confirmacao h2{margin:0 0 8px;font-size:19px}.prova-confirmacao p{margin:0 0 18px;color:var(--th-muted);line-height:1.45}.prova-confirmacao-acoes{display:flex;justify-content:flex-end;gap:9px}.resultado{padding:22px;text-align:center}.resultado strong{display:block;font-size:34px}.questoes-admin{display:grid;gap:10px;margin-top:15px}.correta{color:var(--th-green)}@media(max-width:560px){.prova-confirmacao{top:10px;right:10px}}</style></head>
 <body><header class="th-topbar"><a class="th-logo" href="inicio.php"><img src="assets/logo.png" alt="TrainHub"></a><a class="th-avatar" href="perfil.php">●</a></header><main class="th-shell"><a class="th-back" href="<?php echo $ehAdmin ? 'dashboard.php' : 'inicio.php'; ?>">←</a><div class="th-heading"><div><h1>Avaliações</h1><p><?php echo $ehAdmin ? 'Crie avaliações e acompanhe os resultados.' : 'Responda às avaliações dos seus treinamentos.'; ?></p></div></div>
 <?php if ($erro !== ''): ?><p class="th-alert th-alert-error"><?php echo esc($erro); ?></p><?php endif; ?><?php if ($sucesso !== ''): ?><p class="th-alert th-alert-success"><?php echo esc($sucesso); ?></p><?php endif; ?>
 <?php if ($resultado): ?><section class="th-panel resultado"><strong><?php echo number_format((float) $resultado['nota'], 1, ',', ''); ?></strong><p><?php echo $resultado['acertos']; ?> de <?php echo $resultado['total']; ?> respostas corretas</p><span class="th-badge <?php echo $resultado['aprovado'] ? 'th-badge-success' : 'th-badge-danger'; ?>"><?php echo $resultado['aprovado'] ? 'Aprovado' : 'Reprovado'; ?></span></section><?php endif; ?>
@@ -257,7 +257,7 @@ $visaoAvaliacaoUnica = !$ehAdmin && $avaliacaoId > 0;
     <?php elseif (!$perguntas): ?>
         <p class="th-empty">Esta avaliação ainda não possui perguntas.</p>
     <?php else: ?>
-        <form class="th-form" method="post"><?php echo csrfInput(); ?><input type="hidden" name="acao" value="responder"><input type="hidden" name="avaliacao_id" value="<?php echo $avaliacaoId; ?>"><?php foreach ($perguntas as $pid=>$pergunta): ?><fieldset class="pergunta"><legend><strong><?php echo (int) $pergunta['ordem']; ?>. <?php echo esc($pergunta['enunciado']); ?></strong></legend><?php foreach ($pergunta['alternativas'] ?? [] as $alternativa): ?><label class="alternativa"><input type="radio" name="respostas[<?php echo $pid; ?>]" value="<?php echo (int) $alternativa['alternativa_id']; ?>" required><span><?php echo esc($alternativa['texto']); ?></span></label><?php endforeach; ?></fieldset><?php endforeach; ?><button class="th-button">Finalizar avaliação</button></form>
+        <form class="th-form" method="post"><?php echo csrfInput(); ?><input type="hidden" name="acao" value="responder"><input type="hidden" name="avaliacao_id" value="<?php echo $avaliacaoId; ?>"><?php foreach ($perguntas as $pid=>$pergunta): ?><fieldset class="pergunta"><legend><strong><?php echo (int) $pergunta['ordem']; ?>. <?php echo esc($pergunta['enunciado']); ?></strong></legend><?php foreach ($pergunta['alternativas'] ?? [] as $alternativa): ?><label class="alternativa"><input type="radio" name="respostas[<?php echo $pid; ?>]" value="<?php echo (int) $alternativa['alternativa_id']; ?>" required><span><?php echo esc($alternativa['texto']); ?></span></label><?php endforeach; ?></fieldset><?php endforeach; ?><div class="prova-rodape"><button class="th-button" type="submit" disabled>Finalizar avaliação</button></div></form>
     <?php endif; ?>
 </section>
 <?php endif; ?>
@@ -269,6 +269,7 @@ $visaoAvaliacaoUnica = !$ehAdmin && $avaliacaoId > 0;
     form = form.form;
     form.id = 'prova-form';
     form.noValidate = true;
+    var finalizeButton = form.querySelector('button[type="submit"]');
     var csrf = form.querySelector('input[name="csrf_token"]');
     var assessment = form.querySelector('input[name="avaliacao_id"]');
     if (!csrf || !assessment) return;
@@ -293,6 +294,17 @@ $visaoAvaliacaoUnica = !$ehAdmin && $avaliacaoId > 0;
     aviso.innerHTML = '<div><span class="th-badge th-badge-warning">Saída registrada</span><h3>Você saiu da tela cheia</h3><p>O professor será informado sobre esta saída. Retorne à tela cheia para continuar.</p></div><button class="th-button" type="button">Voltar para a avaliação</button>';
     form.parentNode.insertBefore(aviso, form);
 
+    var confirmacao = document.createElement('aside');
+    confirmacao.className = 'prova-confirmacao';
+    confirmacao.hidden = true;
+    confirmacao.setAttribute('role', 'dialog');
+    confirmacao.setAttribute('aria-modal', 'false');
+    confirmacao.setAttribute('aria-labelledby', 'confirmar-finalizacao-titulo');
+    confirmacao.innerHTML = '<h2 id="confirmar-finalizacao-titulo">Finalizar avaliação?</h2><p>Depois de finalizar, não será possível alterar suas respostas.</p><div class="prova-confirmacao-acoes"><button class="th-button th-button-secondary" type="button" data-cancelar>Continuar respondendo</button><button class="th-button" type="button" data-confirmar>Finalizar</button></div>';
+    form.parentNode.insertBefore(confirmacao, form.nextSibling);
+    var cancelarFinalizacao = confirmacao.querySelector('[data-cancelar]');
+    var confirmarFinalizacao = confirmacao.querySelector('[data-confirmar]');
+
     var iniciar = prep.querySelector('button');
     var erro = prep.querySelector('[role="alert"]');
     var ativo = false;
@@ -300,6 +312,23 @@ $visaoAvaliacaoUnica = !$ehAdmin && $avaliacaoId > 0;
     var finalizando = false;
     var bloqueadoPorSaida = false;
     var ultimaOcultacao = 0;
+
+    function todasRespondidas() {
+        return Array.from(form.querySelectorAll('fieldset.pergunta')).every(function (pergunta) {
+            return !!pergunta.querySelector('input[type="radio"]:checked');
+        });
+    }
+
+    function atualizarBotaoFinalizar() {
+        finalizeButton.disabled = !todasRespondidas();
+    }
+
+    function destacarPendentes(pendentes) {
+        pendentes.forEach(function (pergunta) {
+            pergunta.classList.add('sem-resposta');
+            window.setTimeout(function () { pergunta.classList.remove('sem-resposta'); }, 2000);
+        });
+    }
 
     function registrarEvento(tipo) {
         if (!ativo) return;
@@ -394,27 +423,41 @@ $visaoAvaliacaoUnica = !$ehAdmin && $avaliacaoId > 0;
     form.addEventListener('change', function (event) {
         var pergunta = event.target.closest('fieldset.pergunta');
         if (pergunta && event.target.checked) pergunta.classList.remove('sem-resposta');
+        atualizarBotaoFinalizar();
     });
     form.addEventListener('submit', function (event) {
         event.preventDefault();
         if (!ativo || bloqueadoPorSaida || !document.fullscreenElement) {
-            window.alert('Retorne à tela cheia para finalizar a avaliação.');
+            erro.textContent = 'Retorne à tela cheia para continuar a avaliação.';
+            erro.hidden = false;
             return;
         }
         var perguntas = Array.from(form.querySelectorAll('fieldset.pergunta'));
         var pendentes = perguntas.filter(function (pergunta) { return !pergunta.querySelector('input[type="radio"]:checked'); });
-        perguntas.forEach(function (pergunta) { pergunta.classList.toggle('sem-resposta', pendentes.indexOf(pergunta) !== -1); });
-        var confirmar = window.confirm('Tem certeza de que deseja finalizar a avaliação? Depois de finalizar, não será possível alterar as respostas.');
-        if (!confirmar) return;
         if (pendentes.length) {
-            window.alert('Ainda faltam respostas. As questões pendentes estão destacadas em vermelho.');
+            destacarPendentes(pendentes);
+            atualizarBotaoFinalizar();
             pendentes[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
             pendentes[0].querySelector('input[type="radio"]')?.focus();
+            return;
+        }
+        confirmacao.hidden = false;
+        confirmarFinalizacao.focus();
+    });
+    cancelarFinalizacao.addEventListener('click', function () {
+        confirmacao.hidden = true;
+        finalizeButton.focus();
+    });
+    confirmarFinalizacao.addEventListener('click', function () {
+        if (!todasRespondidas()) {
+            confirmacao.hidden = true;
+            atualizarBotaoFinalizar();
             return;
         }
         finalizando = true;
         HTMLFormElement.prototype.submit.call(form);
     });
+    atualizarBotaoFinalizar();
 
     document.addEventListener('contextmenu', function (event) {
         if (ativo) event.preventDefault();
