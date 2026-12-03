@@ -72,49 +72,59 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $avaliacaoId = 0;
                 $sucesso = 'Avaliação removida.';
             } elseif ($acao === 'responder') {
+                if ($ehAdmin) {
+                    http_response_code(403);
+                    exit('A avaliação do aluno não pode ser respondida por uma conta administrativa.');
+                }
                 $stmt = $pdo->prepare("SELECT av.*, t.titulo AS treinamento_titulo FROM avaliacoes av JOIN treinamentos t ON t.id = av.treinamento_id WHERE av.id = ? AND av.ativa = TRUE AND t.status = 'publicado' LIMIT 1");
                 $stmt->execute([$avaliacaoId]);
                 $avaliacaoResponder = $stmt->fetch();
-                if (!$avaliacaoResponder) {
-                    $erro = 'Avaliação indisponível.';
+                $tentativaId = max(0, (int) ($_POST['tentativa_id'] ?? 0));
+                $stmtTentativa = $pdo->prepare('SELECT id FROM tentativas_avaliacao WHERE id = ? AND avaliacao_id = ? AND usuario_id = ? AND finalizado_em IS NULL');
+                $stmtTentativa->execute([$tentativaId, $avaliacaoId, $usuarioId]);
+                if (!$avaliacaoResponder || !$stmtTentativa->fetchColumn()) {
+                    $erro = 'Avaliação indisponível. Inicie uma nova tentativa antes de responder.';
                 } else {
-                    $stmt = $pdo->prepare('SELECT COUNT(*) FROM tentativas_avaliacao WHERE avaliacao_id = ? AND usuario_id = ? AND finalizado_em IS NOT NULL');
-                    $stmt->execute([$avaliacaoId, $usuarioId]);
-                    $tentativasUsadas = (int) $stmt->fetchColumn();
-                    if ($tentativasUsadas >= (int) $avaliacaoResponder['max_tentativas']) {
-                        $erro = 'Você atingiu o limite de tentativas desta avaliação.';
-                    } else {
-                        $stmt = $pdo->prepare('SELECT p.id AS pergunta_id, a.id AS alternativa_id, a.correta FROM perguntas_avaliacao p JOIN alternativas_avaliacao a ON a.pergunta_id = p.id WHERE p.avaliacao_id = ? ORDER BY p.ordem, a.ordem');
-                        $stmt->execute([$avaliacaoId]);
-                        $opcoes = $stmt->fetchAll();
-                        $porPergunta = [];
-                        foreach ($opcoes as $opcao) {
-                            $porPergunta[(int) $opcao['pergunta_id']][(int) $opcao['alternativa_id']] = valorBooleano($opcao['correta']);
+                    $stmt = $pdo->prepare('SELECT p.id AS pergunta_id, a.id AS alternativa_id, a.correta FROM perguntas_avaliacao p JOIN alternativas_avaliacao a ON a.pergunta_id = p.id WHERE p.avaliacao_id = ? ORDER BY p.ordem, a.ordem');
+                    $stmt->execute([$avaliacaoId]);
+                    $opcoes = $stmt->fetchAll();
+                    $porPergunta = [];
+                    foreach ($opcoes as $opcao) {
+                        $porPergunta[(int) $opcao['pergunta_id']][(int) $opcao['alternativa_id']] = valorBooleano($opcao['correta']);
+                    }
+                    $respostas = (array) ($_POST['respostas'] ?? []);
+                    $respostasValidas = [];
+                    foreach ($porPergunta as $perguntaId => $alternativasPermitidas) {
+                        $alternativaId = (int) ($respostas[$perguntaId] ?? 0);
+                        if (!array_key_exists($alternativaId, $alternativasPermitidas)) {
+                            $erro = 'Responda todas as perguntas antes de finalizar.';
+                            break;
                         }
-                        if (!$porPergunta) {
-                            $erro = 'A avaliação ainda não possui perguntas.';
-                        } else {
-                            $respostas = (array) ($_POST['respostas'] ?? []);
-                            $acertos = 0;
-                            $pdo->beginTransaction();
-                            $tentativaId = inserirComId($pdo, 'INSERT INTO tentativas_avaliacao (avaliacao_id, usuario_id) VALUES (?, ?)', [$avaliacaoId, $usuarioId]);
-                            $stmtResposta = $pdo->prepare('INSERT INTO respostas_avaliacao (tentativa_id, pergunta_id, alternativa_id, correta) VALUES (?, ?, ?, ?)');
-                            foreach ($porPergunta as $perguntaId => $alternativasPermitidas) {
-                                $alternativaId = (int) ($respostas[$perguntaId] ?? 0);
-                                $alternativaValida = array_key_exists($alternativaId, $alternativasPermitidas) ? $alternativaId : null;
-                                $correta = $alternativaValida !== null && $alternativasPermitidas[$alternativaValida];
-                                $acertos += $correta ? 1 : 0;
-                                $stmtResposta->execute([$tentativaId, $perguntaId, $alternativaValida, $correta]);
-                            }
-                            $nota = round(($acertos / count($porPergunta)) * 10, 2);
-                            $aprovado = $nota >= (float) $avaliacaoResponder['nota_minima'];
-                            $stmt = $pdo->prepare('UPDATE tentativas_avaliacao SET nota = ?, aprovado = ?, finalizado_em = CURRENT_TIMESTAMP WHERE id = ?');
-                            $stmt->execute([$nota, $aprovado, $tentativaId]);
-                            registrarAtividade($pdo, $usuarioId, 'concluiu a avaliação', (string) $avaliacaoResponder['titulo']);
-                            $pdo->commit();
-                            $resultado = ['nota' => $nota, 'aprovado' => $aprovado, 'acertos' => $acertos, 'total' => count($porPergunta)];
-                            $sucesso = 'Avaliação concluída.';
+                        $respostasValidas[$perguntaId] = $alternativaId;
+                    }
+                    if (!$porPergunta) {
+                        $erro = 'A avaliação ainda não possui perguntas.';
+                    } elseif ($erro === '') {
+                        $acertos = 0;
+                        $pdo->beginTransaction();
+                        $stmtResposta = $pdo->prepare('INSERT INTO respostas_avaliacao (tentativa_id, pergunta_id, alternativa_id, correta) VALUES (?, ?, ?, ?)');
+                        foreach ($porPergunta as $perguntaId => $alternativasPermitidas) {
+                            $alternativaId = $respostasValidas[$perguntaId];
+                            $correta = $alternativasPermitidas[$alternativaId];
+                            $acertos += $correta ? 1 : 0;
+                            $stmtResposta->execute([$tentativaId, $perguntaId, $alternativaId, $correta]);
                         }
+                        $nota = round(($acertos / count($porPergunta)) * 10, 2);
+                        $aprovado = $nota >= (float) $avaliacaoResponder['nota_minima'];
+                        $stmt = $pdo->prepare('UPDATE tentativas_avaliacao SET nota = ?, aprovado = ?, finalizado_em = CURRENT_TIMESTAMP WHERE id = ? AND usuario_id = ? AND finalizado_em IS NULL');
+                        $stmt->execute([$nota, $aprovado, $tentativaId, $usuarioId]);
+                        if ($stmt->rowCount() !== 1) {
+                            throw new RuntimeException('A tentativa já foi finalizada ou não pertence ao usuário.');
+                        }
+                        registrarAtividade($pdo, $usuarioId, 'concluiu a avaliação', (string) $avaliacaoResponder['titulo']);
+                        $pdo->commit();
+                        $resultado = ['nota' => $nota, 'aprovado' => $aprovado, 'acertos' => $acertos, 'total' => count($porPergunta)];
+                        $sucesso = 'Avaliação concluída.';
                     }
                 }
             } else {
@@ -142,7 +152,10 @@ $stmt = $pdo->prepare($sqlAvaliacoes); $stmt->execute($params); $avaliacoes = $s
 
 $avaliacaoSelecionada = null; $perguntas = [];
 if ($avaliacaoId > 0) {
-    $stmt = $pdo->prepare('SELECT av.*, t.titulo AS treinamento_titulo FROM avaliacoes av JOIN treinamentos t ON t.id = av.treinamento_id WHERE av.id = ? LIMIT 1');
+    $sqlSelecionada = 'SELECT av.*, t.titulo AS treinamento_titulo FROM avaliacoes av JOIN treinamentos t ON t.id = av.treinamento_id WHERE av.id = ?';
+    if (!$ehAdmin) { $sqlSelecionada .= " AND av.ativa = TRUE AND t.status = 'publicado'"; }
+    $sqlSelecionada .= ' LIMIT 1';
+    $stmt = $pdo->prepare($sqlSelecionada);
     $stmt->execute([$avaliacaoId]); $avaliacaoSelecionada = $stmt->fetch();
     if ($avaliacaoSelecionada) {
         $stmt = $pdo->prepare('SELECT p.id AS pergunta_id, p.enunciado, p.ordem, a.id AS alternativa_id, a.texto, a.correta FROM perguntas_avaliacao p LEFT JOIN alternativas_avaliacao a ON a.pergunta_id = p.id WHERE p.avaliacao_id = ? ORDER BY p.ordem, a.ordem');
@@ -165,4 +178,159 @@ $stmt->execute([$usuarioId]); $historico = $stmt->fetchAll();
 <div class="th-grid" style="margin-top:20px"><section class="th-panel"><h2>Avaliações disponíveis</h2><div class="th-list"><?php if (!$avaliacoes): ?><p class="th-empty">Nenhuma avaliação disponível.</p><?php endif; ?><?php foreach ($avaliacoes as $avaliacao): ?><article class="th-card avaliacao-card"><div class="th-card-row"><div><span class="th-meta"><?php echo esc($avaliacao['treinamento_titulo']); ?></span><h3><?php echo esc($avaliacao['titulo']); ?></h3></div><span class="th-badge"><?php echo (int) $avaliacao['total_perguntas']; ?> perguntas</span></div><p><?php echo esc($avaliacao['descricao'] ?: 'Sem descrição.'); ?></p><div class="th-card-row"><span class="th-meta">Nota mínima <?php echo esc($avaliacao['nota_minima']); ?> · até <?php echo (int) $avaliacao['max_tentativas']; ?> tentativas</span><div class="th-actions"><a class="th-button" href="avaliacoes.php?id=<?php echo (int) $avaliacao['id']; ?>">Abrir</a><?php if ($ehAdmin): ?><form method="post" onsubmit="return confirm('Remover esta avaliação e suas tentativas?')"><?php echo csrfInput(); ?><input type="hidden" name="acao" value="excluir_avaliacao"><input type="hidden" name="avaliacao_id" value="<?php echo (int) $avaliacao['id']; ?>"><button class="th-button th-button-danger">Remover</button></form><?php endif; ?></div></div></article><?php endforeach; ?></div></section>
 <aside class="th-panel"><?php if ($ehAdmin): ?><h2>Nova avaliação</h2><form class="th-form" method="post"><?php echo csrfInput(); ?><input type="hidden" name="acao" value="salvar_avaliacao"><label class="th-field">Treinamento<select name="treinamento_id" required><option value="">Selecione</option><?php foreach ($treinamentos as $treinamento): ?><option value="<?php echo (int) $treinamento['id']; ?>"><?php echo esc($treinamento['titulo']); ?></option><?php endforeach; ?></select></label><label class="th-field">Título<input name="titulo" maxlength="200" required></label><label class="th-field">Descrição<textarea name="descricao"></textarea></label><div class="th-form-row"><label class="th-field">Nota mínima<input name="nota_minima" type="number" min="0" max="10" step="0.1" value="6" required></label><label class="th-field">Tentativas<input name="max_tentativas" type="number" min="1" max="10" value="3" required></label></div><label><input name="ativa" type="checkbox" checked> Disponível para os alunos</label><button class="th-button">Cadastrar avaliação</button></form><?php else: ?><h2>Seu histórico</h2><div class="th-list"><?php if (!$historico): ?><p class="th-empty">Você ainda não concluiu avaliações.</p><?php endif; ?><?php foreach ($historico as $tentativa): ?><div class="th-card"><strong><?php echo esc($tentativa['titulo']); ?></strong><p class="th-meta"><?php echo esc($tentativa['treinamento_titulo']); ?></p><span class="th-badge <?php echo valorBooleano($tentativa['aprovado']) ? 'th-badge-success' : 'th-badge-danger'; ?>"><?php echo number_format((float) $tentativa['nota'], 1, ',', ''); ?> · <?php echo valorBooleano($tentativa['aprovado']) ? 'Aprovado' : 'Reprovado'; ?></span></div><?php endforeach; ?></div><?php endif; ?></aside></div>
 <?php if ($avaliacaoSelecionada): ?><section class="th-panel" style="margin-top:22px"><h2><?php echo esc($avaliacaoSelecionada['titulo']); ?></h2><p class="th-meta"><?php echo esc($avaliacaoSelecionada['treinamento_titulo']); ?></p><?php if ($ehAdmin): ?><form class="th-form" method="post" style="margin-top:16px"><?php echo csrfInput(); ?><input type="hidden" name="acao" value="adicionar_pergunta"><input type="hidden" name="avaliacao_id" value="<?php echo $avaliacaoId; ?>"><label class="th-field">Enunciado<textarea name="enunciado" required></textarea></label><?php for ($i=0;$i<4;$i++): ?><div class="th-card-row"><label class="th-field" style="flex:1">Alternativa <?php echo $i+1; ?><input name="alternativas[]" required></label><label><input type="radio" name="correta" value="<?php echo $i; ?>" required> correta</label></div><?php endfor; ?><button class="th-button">Adicionar pergunta</button></form><div class="questoes-admin"><?php foreach ($perguntas as $pid=>$pergunta): ?><div class="pergunta"><div class="th-card-row"><strong><?php echo (int) $pergunta['ordem']; ?>. <?php echo esc($pergunta['enunciado']); ?></strong><form method="post" onsubmit="return confirm('Remover esta pergunta?')"><?php echo csrfInput(); ?><input type="hidden" name="acao" value="excluir_pergunta"><input type="hidden" name="avaliacao_id" value="<?php echo $avaliacaoId; ?>"><input type="hidden" name="pergunta_id" value="<?php echo $pid; ?>"><button class="th-button th-button-danger">Remover</button></form></div><?php foreach ($pergunta['alternativas'] ?? [] as $alternativa): ?><div class="<?php echo valorBooleano($alternativa['correta']) ? 'correta' : 'th-meta'; ?>">• <?php echo esc($alternativa['texto']); ?></div><?php endforeach; ?></div><?php endforeach; ?></div><?php else: ?><?php if (!$perguntas): ?><p class="th-empty">Esta avaliação ainda não possui perguntas.</p><?php else: ?><form class="th-form" method="post"><?php echo csrfInput(); ?><input type="hidden" name="acao" value="responder"><input type="hidden" name="avaliacao_id" value="<?php echo $avaliacaoId; ?>"><?php foreach ($perguntas as $pid=>$pergunta): ?><fieldset class="pergunta"><legend><strong><?php echo (int) $pergunta['ordem']; ?>. <?php echo esc($pergunta['enunciado']); ?></strong></legend><?php foreach ($pergunta['alternativas'] ?? [] as $alternativa): ?><label class="alternativa"><input type="radio" name="respostas[<?php echo $pid; ?>]" value="<?php echo (int) $alternativa['alternativa_id']; ?>" required><span><?php echo esc($alternativa['texto']); ?></span></label><?php endforeach; ?></fieldset><?php endforeach; ?><button class="th-button">Finalizar avaliação</button></form><?php endif; ?><?php endif; ?></section><?php endif; ?>
-</main></body></html>
+</main>
+<script>
+(function () {
+    var form = document.querySelector('form input[name="acao"][value="responder"]');
+    if (!form) return;
+    form = form.form;
+    form.id = 'prova-form';
+    var csrf = form.querySelector('input[name="csrf_token"]');
+    var assessment = form.querySelector('input[name="avaliacao_id"]');
+    if (!csrf || !assessment) return;
+    document.body.classList.add('prova-preparando');
+
+    var attemptInput = document.createElement('input');
+    attemptInput.type = 'hidden';
+    attemptInput.name = 'tentativa_id';
+    attemptInput.value = '';
+    form.appendChild(attemptInput);
+    form.hidden = true;
+
+    var prep = document.createElement('section');
+    prep.className = 'th-panel prova-preparo';
+    prep.innerHTML = '<div><span class="th-badge">Avaliação monitorada</span><h3>Prepare-se para iniciar</h3><p>Ao começar, a avaliação abrirá em tela cheia. Sair da tela cheia, trocar de aba ou fechar esta página será registrado para o professor.</p><p>Durante a tentativa, o menu do botão direito e atalhos comuns de pesquisa do navegador ficam desativados.</p><p class="th-meta">As respostas são conferidas no servidor. O modo de tela cheia não impede o uso de outro dispositivo.</p></div><button class="th-button" type="button">Iniciar em tela cheia</button><p class="th-alert th-alert-error" role="alert" hidden></p>';
+    form.parentNode.insertBefore(prep, form);
+
+    var aviso = document.createElement('section');
+    aviso.className = 'th-panel prova-retomada';
+    aviso.hidden = true;
+    aviso.setAttribute('aria-live', 'assertive');
+    aviso.innerHTML = '<div><span class="th-badge th-badge-warning">Saída registrada</span><h3>Você saiu da tela cheia</h3><p>O professor será informado sobre esta saída. Retorne à tela cheia para continuar.</p></div><button class="th-button" type="button">Voltar para a avaliação</button>';
+    form.parentNode.insertBefore(aviso, form);
+
+    var iniciar = prep.querySelector('button');
+    var erro = prep.querySelector('[role="alert"]');
+    var ativo = false;
+    var entrouEmTelaCheia = false;
+    var finalizando = false;
+    var bloqueadoPorSaida = false;
+    var ultimaOcultacao = 0;
+
+    function registrarEvento(tipo) {
+        if (!ativo) return;
+        var dados = new URLSearchParams({
+            acao: 'evento', csrf_token: csrf.value,
+            tentativa_id: attemptInput.value, tipo: tipo
+        });
+        if (navigator.sendBeacon) {
+            navigator.sendBeacon('api/avaliacao-protegida.php', dados);
+        } else {
+            fetch('api/avaliacao-protegida.php', { method: 'POST', body: dados, credentials: 'same-origin', keepalive: true }).catch(function () {});
+        }
+    }
+
+    function pedirTelaCheia() {
+        if (!document.documentElement.requestFullscreen) {
+            throw new Error('Este navegador não permite iniciar a avaliação em tela cheia. Use uma versão atual do Chrome, Edge ou Firefox.');
+        }
+        return document.documentElement.requestFullscreen();
+    }
+
+    async function iniciarProva() {
+        erro.hidden = true;
+        iniciar.disabled = true;
+        try {
+            await pedirTelaCheia();
+            entrouEmTelaCheia = true;
+            var resposta = await fetch('api/avaliacao-protegida.php', {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                body: new URLSearchParams({ acao: 'iniciar', csrf_token: csrf.value, avaliacao_id: assessment.value })
+            });
+            var dados = await resposta.json();
+            if (!resposta.ok || !dados.ok) throw new Error(dados.erro || 'Não foi possível iniciar a avaliação.');
+            attemptInput.value = String(dados.tentativa_id);
+            ativo = true;
+            document.body.classList.remove('prova-preparando');
+            document.body.classList.add('prova-ativa');
+            prep.hidden = true;
+            if (!document.fullscreenElement) {
+                bloqueadoPorSaida = true;
+                aviso.hidden = false;
+                registrarEvento('saiu_tela_cheia');
+            } else {
+                form.hidden = false;
+                form.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            }
+        } catch (falha) {
+            if (document.fullscreenElement) await document.exitFullscreen().catch(function () {});
+            erro.textContent = falha.message || 'Não foi possível iniciar. Tente novamente.';
+            erro.hidden = false;
+            iniciar.disabled = false;
+        }
+    }
+
+    function retomarProva() {
+        pedirTelaCheia().then(function () {
+            bloqueadoPorSaida = false;
+            aviso.hidden = true;
+            document.body.classList.add('prova-ativa');
+            form.hidden = false;
+        }).catch(function () {
+            aviso.querySelector('p').textContent = 'O professor já foi informado. Autorize a tela cheia no navegador para continuar a avaliação.';
+        });
+    }
+
+    iniciar.addEventListener('click', iniciarProva);
+    aviso.querySelector('button').addEventListener('click', retomarProva);
+    document.addEventListener('fullscreenchange', function () {
+        if (!ativo || !entrouEmTelaCheia || document.fullscreenElement) return;
+        registrarEvento('saiu_tela_cheia');
+        bloqueadoPorSaida = true;
+        aviso.hidden = false;
+        form.hidden = true;
+        aviso.scrollIntoView({ block: 'center' });
+    });
+
+    document.addEventListener('visibilitychange', function () {
+        if (ativo && document.hidden && Date.now() - ultimaOcultacao > 1500) {
+            ultimaOcultacao = Date.now();
+            registrarEvento('aba_oculta');
+        }
+    });
+    window.addEventListener('pagehide', function () {
+        if (ativo && !finalizando) registrarEvento('fechou_pagina');
+    });
+    window.addEventListener('beforeunload', function (event) {
+        if (!ativo || finalizando) return;
+        event.preventDefault();
+        event.returnValue = '';
+    });
+    form.addEventListener('submit', function (event) {
+        if (!ativo || bloqueadoPorSaida || !document.fullscreenElement) {
+            event.preventDefault();
+            window.alert('Retorne à tela cheia para finalizar a avaliação.');
+            return;
+        }
+        finalizando = true;
+    });
+
+    document.addEventListener('contextmenu', function (event) {
+        if (ativo) event.preventDefault();
+    }, true);
+    ['copy', 'cut', 'paste', 'dragstart'].forEach(function (tipo) {
+        document.addEventListener(tipo, function (event) { if (ativo) event.preventDefault(); }, true);
+    });
+    document.addEventListener('keydown', function (event) {
+        if (!ativo) return;
+        var tecla = event.key.toLowerCase();
+        var modificador = event.ctrlKey || event.metaKey;
+        var atalhos = modificador && ['f', 'g', 'h', 'j', 'p', 'q', 's', 'u', 'w', 'c', 'x', 'v'].includes(tecla);
+        var ferramentas = modificador && event.shiftKey && ['i', 'j', 'c'].includes(tecla);
+        var navegacao = (event.altKey && ['arrowleft', 'arrowright'].includes(tecla)) || (event.ctrlKey && ['tab', 'f3'].includes(tecla));
+        if (atalhos || ferramentas || navegacao || tecla === 'f12' || tecla === 'f3') event.preventDefault();
+    }, true);
+})();
+</script>
+</body></html>

@@ -8,9 +8,23 @@ if (!temPerfil('admin')) {
 }
 
 $mensagemSuporte = '';
+$mensagemAlertaAvaliacao = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && validarCsrf($_POST['csrf_token'] ?? null)) {
+    $acaoDashboard = (string) ($_POST['acao'] ?? '');
+    if ($acaoDashboard === 'marcar_alerta_avaliacao' && (int) ($_POST['evento_id'] ?? 0) > 0) {
+        try {
+            $stmt = $pdo->prepare('UPDATE eventos_tentativa_avaliacao SET revisado_em = CURRENT_TIMESTAMP WHERE id = ? AND revisado_em IS NULL');
+            $stmt->execute([(int) $_POST['evento_id']]);
+            if ($stmt->rowCount() > 0) {
+                $mensagemAlertaAvaliacao = 'Alerta marcado como revisado.';
+            }
+        } catch (Throwable $e) {
+            error_log('TrainHub assessment alert update failed: ' . $e->getMessage());
+            $mensagemAlertaAvaliacao = 'Não foi possível atualizar o alerta.';
+        }
+    }
     $suporteId = (int) ($_POST['suporte_id'] ?? 0);
-    if (($_POST['acao'] ?? '') === 'resolver_suporte' && $suporteId > 0) {
+    if ($acaoDashboard === 'resolver_suporte' && $suporteId > 0) {
         try {
             $stmt = $pdo->prepare("UPDATE pedidos_suporte SET status = 'resolvido', atualizado_em = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pendente'");
             $stmt->execute([$suporteId]);
@@ -94,6 +108,24 @@ try {
          WHERE ta.finalizado_em IS NOT NULL
          ORDER BY ta.finalizado_em DESC LIMIT 3"
     )->fetchAll();
+    $alertasAvaliacao = [];
+    $ultimoEventoAvaliacao = 0;
+    try {
+        $alertasAvaliacao = $pdo->query(
+            "SELECT ev.id, ev.tipo, ev.ocorrido_em, u.nome AS usuario_nome,
+                    av.titulo AS avaliacao_titulo, t.titulo AS treinamento_titulo
+             FROM eventos_tentativa_avaliacao ev
+             JOIN tentativas_avaliacao ta ON ta.id = ev.tentativa_id
+             JOIN usuarios u ON u.id = ta.usuario_id
+             JOIN avaliacoes av ON av.id = ta.avaliacao_id
+             JOIN treinamentos t ON t.id = av.treinamento_id
+             WHERE ev.revisado_em IS NULL
+             ORDER BY ev.ocorrido_em DESC LIMIT 8"
+        )->fetchAll();
+        $ultimoEventoAvaliacao = (int) $pdo->query('SELECT COALESCE(MAX(id), 0) FROM eventos_tentativa_avaliacao')->fetchColumn();
+    } catch (Throwable $e) {
+        error_log('TrainHub assessment alerts unavailable: ' . $e->getMessage());
+    }
     $totalErros = (int) ($resumo['total_erros'] ?? 0);
 } catch (Throwable $e) {
     registrarErro($pdo, 'dashboard administrativo', $e);
@@ -102,6 +134,8 @@ try {
     $suportes = [];
     $avaliacaoMedia = 0;
     $avaliacoesRecentes = [];
+    $alertasAvaliacao = [];
+    $ultimoEventoAvaliacao = 0;
     $totalErros = 0;
 }
 
@@ -676,6 +710,29 @@ foreach (array_slice($atividades, 0, 8) as $atividade) {
             </section>
 
             <div class="admin-box espaco-livre" aria-hidden="true"></div>
+            <section class="admin-box prova-alertas-box">
+                <h2 class="box-titulo">Alertas das avaliações <span id="prova-alerta-contagem" class="prova-alerta-contagem" <?php echo $alertasAvaliacao ? '' : 'hidden'; ?>><?php echo count($alertasAvaliacao); ?></span></h2>
+                <?php if ($mensagemAlertaAvaliacao !== ''): ?><p class="prova-alerta-mensagem"><?php echo esc($mensagemAlertaAvaliacao); ?></p><?php endif; ?>
+                <div class="prova-alertas-lista" id="alertas-prova-lista" aria-live="polite">
+                    <?php if (!$alertasAvaliacao): ?><p class="avaliacao-vazio">Nenhum alerta pendente.</p><?php endif; ?>
+                    <?php foreach ($alertasAvaliacao as $alerta):
+                        $mensagemAlerta = match ($alerta['tipo']) {
+                            'saiu_tela_cheia' => 'saiu da tela cheia',
+                            'aba_oculta' => 'trocou de aba ou ocultou a janela',
+                            'fechou_pagina' => 'fechou ou saiu da página da avaliação',
+                            default => 'gerou um alerta durante a avaliação',
+                        };
+                    ?>
+                        <article class="prova-alerta-item" data-evento-id="<?php echo (int) $alerta['id']; ?>">
+                            <strong><?php echo esc($alerta['usuario_nome']); ?></strong>
+                            <span><?php echo esc($mensagemAlerta); ?> · <?php echo esc($alerta['avaliacao_titulo']); ?></span>
+                            <small><?php echo esc($alerta['treinamento_titulo']); ?> · <?php echo esc(date('d/m/Y H:i', strtotime((string) $alerta['ocorrido_em']))); ?></small>
+                            <form method="post"><?php echo csrfInput(); ?><input type="hidden" name="acao" value="marcar_alerta_avaliacao"><input type="hidden" name="evento_id" value="<?php echo (int) $alerta['id']; ?>"><button type="submit" class="prova-alerta-revisar">Marcar revisado</button></form>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+                <a class="prova-alerta-link" href="avaliacoes.php">Abrir avaliações →</a>
+            </section>
             <section class="admin-box suporte-box">
                 <h2 class="box-titulo">Avaliações</h2>
                 <span class="avaliacao-media"><?php echo number_format($avaliacaoMedia, 1, ',', ''); ?> ★</span>
@@ -689,5 +746,48 @@ foreach (array_slice($atividades, 0, 8) as $atividade) {
             </section>
         </section>
     </main>
+    <form id="dashboard-csrf" hidden><?php echo csrfInput(); ?></form>
+    <div id="dashboard-prova-toasts" class="dashboard-prova-toasts" aria-live="assertive" aria-atomic="false"></div>
+    <script>
+    (function () {
+        var ultimoId = <?php echo (int) $ultimoEventoAvaliacao; ?>;
+        var lista = document.getElementById('alertas-prova-lista');
+        var contador = document.getElementById('prova-alerta-contagem');
+        var areaAvisos = document.getElementById('dashboard-prova-toasts');
+        var token = document.querySelector('#dashboard-csrf input[name="csrf_token"]');
+        function criarAlerta(evento) {
+            var vazio = lista.querySelector('.avaliacao-vazio');
+            if (vazio) vazio.remove();
+            var item = document.createElement('article');
+            item.className = 'prova-alerta-item';
+            item.dataset.eventoId = evento.id;
+            var nome = document.createElement('strong'); nome.textContent = evento.usuario_nome;
+            var detalhe = document.createElement('span'); detalhe.textContent = evento.mensagem + ' · ' + evento.avaliacao_titulo;
+            var curso = document.createElement('small'); curso.textContent = evento.treinamento_titulo + ' · ' + new Date(evento.ocorrido_em).toLocaleString('pt-BR');
+            var form = document.createElement('form'); form.method = 'post';
+            var csrf = document.createElement('input'); csrf.type = 'hidden'; csrf.name = 'csrf_token'; csrf.value = token ? token.value : '';
+            var acao = document.createElement('input'); acao.type = 'hidden'; acao.name = 'acao'; acao.value = 'marcar_alerta_avaliacao';
+            var id = document.createElement('input'); id.type = 'hidden'; id.name = 'evento_id'; id.value = evento.id;
+            var botao = document.createElement('button'); botao.type = 'submit'; botao.className = 'prova-alerta-revisar'; botao.textContent = 'Marcar revisado';
+            form.append(csrf, acao, id, botao); item.append(nome, detalhe, curso, form); lista.prepend(item);
+            while (lista.querySelectorAll('.prova-alerta-item').length > 8) lista.lastElementChild.remove();
+            contador.hidden = false; contador.textContent = String(lista.querySelectorAll('.prova-alerta-item').length);
+            var toast = document.createElement('div'); toast.className = 'dashboard-prova-toast';
+            toast.textContent = 'Alerta de avaliação: ' + evento.usuario_nome + ' ' + evento.mensagem + ' — ' + evento.avaliacao_titulo;
+            areaAvisos.appendChild(toast); window.setTimeout(function () { toast.remove(); }, 10000);
+        }
+        async function buscarAlertas() {
+            if (document.hidden) return;
+            try {
+                var resposta = await fetch('api/alertas-avaliacao.php?depois=' + encodeURIComponent(ultimoId), { credentials: 'same-origin', cache: 'no-store' });
+                if (!resposta.ok) return;
+                var dados = await resposta.json();
+                if (!dados.ok) return;
+                dados.eventos.forEach(function (evento) { criarAlerta(evento); ultimoId = Math.max(ultimoId, Number(evento.id)); });
+            } catch (erro) {}
+        }
+        window.setInterval(buscarAlertas, 15000);
+    })();
+    </script>
 </body>
 </html>
