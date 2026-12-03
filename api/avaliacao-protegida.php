@@ -19,9 +19,24 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !validarCsrf($_POST['csrf_token'] ?
 $usuarioId = (int) $_SESSION['usuario_id'];
 $acao = (string) ($_POST['acao'] ?? '');
 
+$carregarQuestoes = static function (int $avaliacaoId): array {
+    global $pdo;
+    $stmt = $pdo->prepare('SELECT p.id AS pergunta_id, p.enunciado, p.ordem AS pergunta_ordem, a.id AS alternativa_id, a.texto, a.ordem AS alternativa_ordem FROM perguntas_avaliacao p JOIN alternativas_avaliacao a ON a.pergunta_id=p.id WHERE p.avaliacao_id=? ORDER BY p.ordem, p.id, a.ordem, a.id');
+    $stmt->execute([$avaliacaoId]);
+    $questoes = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $linha) {
+        $perguntaId = (int) $linha['pergunta_id'];
+        if (!isset($questoes[$perguntaId])) {
+            $questoes[$perguntaId] = ['id' => $perguntaId, 'enunciado' => $linha['enunciado'], 'alternativas' => []];
+        }
+        $questoes[$perguntaId]['alternativas'][] = ['id' => (int) $linha['alternativa_id'], 'texto' => $linha['texto']];
+    }
+    return array_values($questoes);
+};
+
 if ($acao === 'iniciar') {
     if (temPerfil('admin')) {
-        $responderJson(403, ['ok' => false, 'erro' => 'Somente clientes podem iniciar esta avaliação.']);
+        $responderJson(403, ['ok' => false, 'erro' => 'Somente estudantes podem iniciar esta avaliação.']);
     }
 
     $avaliacaoId = max(0, (int) ($_POST['avaliacao_id'] ?? 0));
@@ -46,7 +61,7 @@ if ($acao === 'iniciar') {
     $stmt->execute([$avaliacaoId, $usuarioId]);
     $tentativaAberta = (int) $stmt->fetchColumn();
     if ($tentativaAberta > 0) {
-        $responderJson(200, ['ok' => true, 'tentativa_id' => $tentativaAberta, 'retomada' => true]);
+        $responderJson(200, ['ok' => true, 'tentativa_id' => $tentativaAberta, 'retomada' => true, 'questoes' => $carregarQuestoes($avaliacaoId)]);
     }
 
     $progresso = progressoAulasTreinamento($pdo, (int) $avaliacao['treinamento_id'], $usuarioId);
@@ -76,7 +91,63 @@ if ($acao === 'iniciar') {
         'INSERT INTO tentativas_avaliacao (avaliacao_id, usuario_id) VALUES (?, ?)',
         [$avaliacaoId, $usuarioId]
     );
-    $responderJson(201, ['ok' => true, 'tentativa_id' => $tentativaId, 'retomada' => false]);
+    $responderJson(201, ['ok' => true, 'tentativa_id' => $tentativaId, 'retomada' => false, 'questoes' => $carregarQuestoes($avaliacaoId)]);
+}
+
+if ($acao === 'finalizar') {
+    if (temPerfil('admin')) {
+        $responderJson(403, ['ok' => false, 'erro' => 'Somente estudantes podem finalizar esta avaliação.']);
+    }
+    $tentativaId = max(0, (int) ($_POST['tentativa_id'] ?? 0));
+    $stmt = $pdo->prepare('SELECT ta.avaliacao_id, av.nota_minima, av.titulo FROM tentativas_avaliacao ta JOIN avaliacoes av ON av.id=ta.avaliacao_id WHERE ta.id=? AND ta.usuario_id=? AND ta.finalizado_em IS NULL AND av.ativa=TRUE LIMIT 1');
+    $stmt->execute([$tentativaId, $usuarioId]);
+    $tentativa = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$tentativa) {
+        $responderJson(404, ['ok' => false, 'erro' => 'Tentativa não encontrada ou já finalizada.']);
+    }
+    $questoes = $carregarQuestoes((int) $tentativa['avaliacao_id']);
+    $respostas = (array) ($_POST['respostas'] ?? []);
+    if (!$questoes) {
+        $responderJson(409, ['ok' => false, 'erro' => 'A avaliação não possui questões disponíveis.']);
+    }
+    $acertos = 0;
+    $respostasValidas = [];
+    foreach ($questoes as $questao) {
+        $perguntaId = (int) $questao['id'];
+        $alternativaId = (int) ($respostas[(string) $perguntaId] ?? $respostas[$perguntaId] ?? 0);
+        $idsAlternativas = array_column($questao['alternativas'], 'id');
+        if (!in_array($alternativaId, $idsAlternativas, true)) {
+            $responderJson(422, ['ok' => false, 'erro' => 'Marque uma alternativa em todas as questões.']);
+        }
+        $respostasValidas[$perguntaId] = $alternativaId;
+    }
+    try {
+        $pdo->beginTransaction();
+        $stmtAlternativa = $pdo->prepare('SELECT correta FROM alternativas_avaliacao WHERE id=? AND pergunta_id=?');
+        $stmtResposta = $pdo->prepare('INSERT INTO respostas_avaliacao (tentativa_id, pergunta_id, alternativa_id, correta) VALUES (?, ?, ?, ?)');
+        foreach ($questoes as $questao) {
+            $perguntaId = (int) $questao['id'];
+            $alternativaId = $respostasValidas[$perguntaId];
+            $stmtAlternativa->execute([$alternativaId, $perguntaId]);
+            $correta = valorBooleano($stmtAlternativa->fetchColumn());
+            $acertos += $correta ? 1 : 0;
+            $stmtResposta->execute([$tentativaId, $perguntaId, $alternativaId, $correta]);
+        }
+        $nota = round($acertos / count($questoes) * 10, 2);
+        $aprovado = $nota >= (float) $tentativa['nota_minima'];
+        $stmt = $pdo->prepare('UPDATE tentativas_avaliacao SET nota=?, aprovado=?, finalizado_em=CURRENT_TIMESTAMP WHERE id=? AND usuario_id=? AND finalizado_em IS NULL');
+        $stmt->execute([$nota, $aprovado, $tentativaId, $usuarioId]);
+        if ($stmt->rowCount() !== 1) {
+            throw new RuntimeException('A tentativa já foi concluída.');
+        }
+        registrarAtividade($pdo, $usuarioId, 'concluiu a avaliação', (string) $tentativa['titulo']);
+        $pdo->commit();
+        $responderJson(200, ['ok' => true, 'nota' => $nota, 'acertos' => $acertos, 'total' => count($questoes), 'aprovado' => $aprovado]);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        registrarErro($pdo, 'finalizacao de avaliacao', $e);
+        $responderJson(500, ['ok' => false, 'erro' => 'Não foi possível finalizar a avaliação.']);
+    }
 }
 
 if ($acao === 'evento') {
