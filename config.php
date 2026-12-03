@@ -296,6 +296,25 @@ function bancoPostgres(PDO $pdo): bool
     return $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql';
 }
 
+function progressoAulasTreinamento(PDO $pdo, int $treinamentoId, int $usuarioId): array
+{
+    $stmt = $pdo->prepare(
+        "SELECT
+            (SELECT COUNT(*) FROM aulas WHERE treinamento_id = ? AND status = 'publicado') AS total,
+            (SELECT COUNT(*)
+             FROM progresso_aulas p
+             JOIN aulas a ON a.id = p.aula_id
+             WHERE a.treinamento_id = ? AND a.status = 'publicado'
+               AND p.usuario_id = ? AND p.concluida = TRUE) AS concluidas"
+    );
+    $stmt->execute([$treinamentoId, $treinamentoId, $usuarioId]);
+    $progresso = $stmt->fetch() ?: [];
+    return [
+        'total' => (int) ($progresso['total'] ?? 0),
+        'concluidas' => (int) ($progresso['concluidas'] ?? 0),
+    ];
+}
+
 function inserirComId(PDO $pdo, string $sql, array $parametros): int
 {
     if (bancoPostgres($pdo)) {

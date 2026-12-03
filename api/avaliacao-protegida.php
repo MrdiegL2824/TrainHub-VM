@@ -26,7 +26,7 @@ if ($acao === 'iniciar') {
 
     $avaliacaoId = max(0, (int) ($_POST['avaliacao_id'] ?? 0));
     $stmt = $pdo->prepare(
-        "SELECT av.id, av.max_tentativas
+        "SELECT av.id, av.max_tentativas, av.treinamento_id
          FROM avaliacoes av
          JOIN treinamentos t ON t.id = av.treinamento_id
          WHERE av.id = ? AND av.ativa = TRUE AND t.status = 'publicado'
@@ -47,6 +47,11 @@ if ($acao === 'iniciar') {
     $tentativaAberta = (int) $stmt->fetchColumn();
     if ($tentativaAberta > 0) {
         $responderJson(200, ['ok' => true, 'tentativa_id' => $tentativaAberta, 'retomada' => true]);
+    }
+
+    $progresso = progressoAulasTreinamento($pdo, (int) $avaliacao['treinamento_id'], $usuarioId);
+    if ($progresso['total'] < 1 || $progresso['concluidas'] < $progresso['total']) {
+        $responderJson(403, ['ok' => false, 'erro' => 'Conclua todas as aulas deste treinamento antes de iniciar a avaliação.']);
     }
 
     $stmt = $pdo->prepare('SELECT COUNT(*) FROM tentativas_avaliacao WHERE avaliacao_id = ? AND usuario_id = ?');

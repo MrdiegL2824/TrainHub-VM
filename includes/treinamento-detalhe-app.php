@@ -35,6 +35,7 @@ foreach ($aulas as $aula) {
     }
 }
 $percentual = $total ? min(100, (int) round($concluidas / $total * 100)) : 0;
+$avaliacaoLiberada = $total > 0 && $concluidas >= $total;
 $continuarId = 0;
 $stmt = $pdo->prepare('SELECT ultima_aula_id FROM matriculas WHERE usuario_id=? AND treinamento_id=? LIMIT 1');
 $stmt->execute([$usuarioId, $id]);
@@ -91,7 +92,7 @@ $avaliacoes = $stmt->fetchAll();
                 <article class="th-card aula-linha <?php echo $feita ? 'concluida' : ''; ?>"><span class="aula-numero"><?php echo $feita ? '✓' : (int) $aula['ordem']; ?></span><div><h3><?php echo esc($aula['titulo']); ?></h3><p class="th-meta"><?php echo esc($aula['objetivo'] ?: 'Conteúdo disponível para estudo.'); ?> · <?php echo (int) $aula['duracao_min']; ?> min · <?php echo (int) $aula['total_materiais']; ?> material(is)</p></div><a class="th-button" href="aula-template.php?id=<?php echo (int) $aula['id']; ?>"><?php echo $feita ? 'Revisar' : 'Estudar'; ?> →</a></article>
             <?php endforeach; ?>
             <?php if (!temPerfil('admin')): foreach ($avaliacoes as $avaliacao): ?>
-                <article class="th-card aula-linha avaliacao-final"><span class="aula-numero" aria-hidden="true">✓</span><div><h3><?php echo esc($avaliacao['titulo']); ?></h3><p class="th-meta">Avaliação final do curso · Nota mínima <?php echo esc($avaliacao['nota_minima']); ?></p></div><a class="th-button" href="avaliacoes.php?id=<?php echo (int) $avaliacao['id']; ?>">Iniciar avaliação →</a></article>
+                <article class="th-card aula-linha avaliacao-final"><span class="aula-numero" aria-hidden="true">✓</span><div><h3><?php echo esc($avaliacao['titulo']); ?></h3><p class="th-meta">Avaliação final do curso · Nota mínima <?php echo esc($avaliacao['nota_minima']); ?></p></div><?php if ($avaliacaoLiberada): ?><a class="th-button" href="avaliacoes.php?id=<?php echo (int) $avaliacao['id']; ?>">Iniciar avaliação →</a><?php else: ?><span class="th-badge th-badge-warning"><?php echo $total > 0 ? 'Conclua as aulas para liberar (' . $concluidas . '/' . $total . ')' : 'Cadastre aulas para liberar'; ?></span><?php endif; ?></article>
             <?php endforeach; endif; ?>
         </div>
     </section>
