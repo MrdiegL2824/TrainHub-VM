@@ -91,6 +91,27 @@ try {
         .grade-areas{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;padding:0 8px 10px 0;overscroll-behavior:contain;scrollbar-gutter:stable}
         @media(max-width:850px){.cursos,.cursos.layout-lista{grid-auto-columns:calc((100% - 30px)/2)}}
         @media(max-width:560px){.cursos-secao{height:300px}.areas{height:clamp(460px,72vh,650px)}.cursos,.cursos.layout-lista{grid-auto-columns:minmax(260px,82%)}}
+        /* Hierarquia mais compacta e consistente entre cursos e áreas. */
+        .conteudo{padding-top:24px;padding-bottom:38px}
+        .cartao{padding:16px 20px 18px}
+        .secao-topo{min-height:32px;margin-bottom:13px}
+        .secao-topo h1{font-size:16px;font-weight:600}
+        .filtros{gap:9px}
+        .busca,.select{height:32px;font-size:13px}
+        .busca{width:180px}
+        .select{width:110px}
+        .cursos-secao{height:auto;min-height:0;padding-bottom:13px}
+        .areas{height:clamp(420px,56vh,540px);margin-top:22px}
+        .cursos,.cursos.layout-lista{flex:0 0 auto;height:auto;min-height:0;grid-template-rows:auto;grid-auto-rows:auto;align-items:start;padding-bottom:7px;scrollbar-width:thin;scrollbar-color:#8792a5 #293244}
+        .cursos::-webkit-scrollbar,.grade-areas::-webkit-scrollbar{height:8px;width:8px}
+        .cursos::-webkit-scrollbar-track,.grade-areas::-webkit-scrollbar-track{border-radius:8px;background:#293244}
+        .cursos::-webkit-scrollbar-thumb,.grade-areas::-webkit-scrollbar-thumb{border:2px solid #293244;border-radius:8px;background:#8792a5}
+        .cursos::-webkit-scrollbar-thumb:hover,.grade-areas::-webkit-scrollbar-thumb:hover{background:#aab4c4}
+        .grade-areas{gap:14px 20px;scrollbar-width:thin;scrollbar-color:#8792a5 #293244}
+        .area-tags{margin-top:5px}
+        .tag{height:18px;padding:2px 7px;font-size:10px}
+        @media(max-width:850px){.areas{height:clamp(410px,58vh,520px)}.grade-areas{gap:13px 16px}}
+        @media(max-width:560px){.cartao{padding:14px 14px 16px}.secao-topo{gap:9px}.areas{height:clamp(430px,70vh,620px)}.cursos,.cursos.layout-lista{grid-auto-columns:minmax(260px,82%)}.grade-areas{gap:12px 14px}}
     </style>
 </head>
 <body>
