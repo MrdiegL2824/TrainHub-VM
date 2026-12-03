@@ -78,15 +78,18 @@ $ultimoSuporte = $stmt->fetch();
     <title>TrainHub - Perfil</title>
     <link rel="stylesheet" href="css/app.css?v=1.0">
     <style>
-        .perfil-grid { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(240px,.5fr); gap:24px; }
-        .perfil-identidade { display:flex; align-items:center; gap:16px; margin-bottom:22px; padding-bottom:20px; border-bottom:1px solid var(--th-border); }
+        .perfil-grid { width:min(1080px,100%); margin:0 auto; }
+        .perfil-panel { padding:clamp(20px,3vw,32px); }
+        .perfil-identidade { display:flex; align-items:center; gap:16px; margin-bottom:4px; padding-bottom:22px; border-bottom:1px solid var(--th-border); }
         .perfil-foto { width:64px; height:64px; display:grid; place-items:center; border:2px solid #080b10; border-radius:50%; background:#05070b; color:#aeb7c7; font-size:24px; }
         .perfil-identidade h1 { margin:0 0 5px; font-size:22px; }
         .perfil-identidade p { margin:0; color:var(--th-muted); font-size:12px; }
         .perfil-secao { margin-top:22px; padding-top:20px; border-top:1px solid var(--th-border); }
-        .perfil-secao h2 { margin:0 0 13px; }
-        .perfil-lateral { min-height:430px; }
-        @media(max-width:760px){.perfil-grid{grid-template-columns:1fr}.perfil-lateral{display:none}}
+        .perfil-secao h2 { margin:0 0 14px; }
+        .perfil-dados { margin-top:0; padding-top:18px; border-top:0; }
+        .perfil-secao .th-form>.th-button { justify-self:start; min-width:180px; }
+        .perfil-sair { display:flex; justify-content:flex-end; margin-top:22px; padding-top:18px; border-top:1px solid var(--th-border); }
+        @media(max-width:560px){.perfil-panel{padding:18px}.perfil-identidade{gap:12px}.perfil-foto{width:54px;height:54px;flex:0 0 auto}.perfil-secao .th-form>.th-button{width:100%}.perfil-sair{justify-content:stretch}.perfil-sair .th-button{width:100%}}
     </style>
 </head>
 <body>
@@ -96,18 +99,17 @@ $ultimoSuporte = $stmt->fetch();
     <?php if ($erro !== ''): ?><p class="th-alert th-alert-error"><?php echo esc($erro); ?></p><?php endif; ?>
     <?php if ($sucesso !== ''): ?><p class="th-alert th-alert-success"><?php echo esc($sucesso); ?></p><?php endif; ?>
     <div class="perfil-grid">
-        <section class="th-panel">
+        <section class="th-panel perfil-panel">
             <div class="perfil-identidade"><div class="perfil-foto">●</div><div><h1><?php echo esc($usuario['nome']); ?></h1><p><?php echo esc($usuario['email']); ?> · <?php echo esc($usuario['perfil']); ?></p></div></div>
             <?php if ($ultimoSuporte): ?><section class="th-card" style="margin-bottom:20px"><div class="th-card-row"><strong>Último pedido de suporte</strong><span class="th-badge <?php echo $ultimoSuporte['status'] === 'resolvido' ? 'th-badge-success' : 'th-badge-warning'; ?>"><?php echo esc(str_replace('_', ' ', $ultimoSuporte['status'])); ?></span></div><p><?php echo esc($ultimoSuporte['mensagem']); ?></p><?php if ($ultimoSuporte['resposta']): ?><p style="color:var(--th-text)"><strong>Resposta da equipe:</strong><br><?php echo nl2br(esc($ultimoSuporte['resposta'])); ?></p><?php endif; ?></section><?php endif; ?>
-            <form class="th-form" method="post">
+            <section class="perfil-secao perfil-dados"><h2>Dados da conta</h2><form class="th-form" method="post">
                 <?php echo csrfInput(); ?><input type="hidden" name="acao" value="perfil">
                 <div class="th-form-row"><label class="th-field">Nome de usuário<input name="nome" maxlength="120" value="<?php echo esc($usuario['nome']); ?>" required></label><label class="th-field">E-mail<input name="email" type="email" maxlength="180" value="<?php echo esc($usuario['email']); ?>" required></label></div>
                 <button class="th-button" type="submit">Salvar perfil</button>
-            </form>
+            </form></section>
             <section class="perfil-secao"><h2>Alterar senha</h2><form class="th-form" method="post"><?php echo csrfInput(); ?><input type="hidden" name="acao" value="senha"><label class="th-field">Senha atual<input name="senha_atual" type="password" autocomplete="current-password" required></label><div class="th-form-row"><label class="th-field">Nova senha<input name="nova_senha" type="password" minlength="8" autocomplete="new-password" required></label><label class="th-field">Confirmar nova senha<input name="confirmar_senha" type="password" minlength="8" autocomplete="new-password" required></label></div><button class="th-button" type="submit">Atualizar senha</button></form></section>
-            <div class="perfil-secao"><a class="th-button th-button-danger" href="logout.php">Sair da conta</a></div>
+            <div class="perfil-sair"><a class="th-button th-button-danger" href="logout.php">Sair da conta</a></div>
         </section>
-        <aside class="th-panel perfil-lateral" aria-label="Espaço do perfil"></aside>
     </div>
 </main>
 </body>
