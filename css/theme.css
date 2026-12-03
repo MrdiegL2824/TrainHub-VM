@@ -51,37 +51,6 @@ html[data-theme] :is(input:not([type="checkbox"]):not([type="radio"]):not([type=
     color-scheme: inherit;
 }
 
-.trainhub-theme-toggle {
-    position: fixed;
-    z-index: 2147483000;
-    right: 18px;
-    bottom: 18px;
-    display: inline-flex;
-    min-height: 42px;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    border: 1px solid var(--th-border);
-    border-radius: 999px;
-    padding: 0 15px;
-    background: var(--th-panel);
-    color: var(--th-text);
-    box-shadow: 0 5px 18px rgba(12, 20, 34, .2);
-    font: 600 13px/1 Arial, Helvetica, sans-serif;
-    cursor: pointer;
-}
-.trainhub-theme-toggle:hover { border-color: #6887df; }
-.trainhub-theme-toggle:focus-visible { outline: 3px solid #6887df; outline-offset: 3px; }
-.trainhub-theme-icon { font-size: 17px; line-height: 1; }
-.trainhub-theme-toggle.trainhub-theme-in-header {
-    position: static;
-    z-index: auto;
-    flex: 0 0 auto;
-    margin-left: auto;
-    box-shadow: none;
-}
-.trainhub-theme-in-header .trainhub-theme-label { display: none; }
-
 .th-panel, .th-card, .th-card-2 { color: var(--th-text); }
 .th-field input, .th-field select, .th-field textarea, .th-input { border-color: var(--th-border); }
 .th-button-danger { color: #fff; }
@@ -149,16 +118,6 @@ html[data-theme="light"] .modal-fechar,
 html[data-theme="light"] .reset-back { color: #3159b2; }
 html[data-theme="light"] .trainhub-loading-card { background: #fff; color: #1c2738; }
 
-@media (max-width: 560px) {
-    .trainhub-theme-toggle { right: 12px; bottom: 12px; min-height: 40px; padding: 0 12px; }
-    .trainhub-theme-in-header { min-height: 36px; padding: 0 10px; }
-    body:has(.tela-login) .trainhub-theme-toggle,
-    body:has(.reset-page) .trainhub-theme-toggle { top: 12px; bottom: auto; }
-}
-
-body:has(.tela-login) .trainhub-theme-toggle,
-body:has(.reset-page) .trainhub-theme-toggle { top: 18px; bottom: auto; }
-
 .prova-preparo, .prova-retomada { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; margin-top: 16px; border: 1px solid var(--th-border); }
 body:has(form input[name="acao"][value="responder"]) form:has(input[name="acao"][value="responder"]) { display: none !important; }
 body.prova-ativa form:has(input[name="acao"][value="responder"]) { display: grid !important; }
@@ -188,3 +147,30 @@ html[data-theme="light"] .dashboard-prova-toast { border-color: #e5c8ca; backgro
     .prova-preparo, .prova-retomada { align-items: stretch; }
     .prova-preparo > .th-button, .prova-retomada > .th-button { width: 100%; }
 }
+
+/* Harmoniza os estilos inline das páginas com a paleta clara. */
+html[data-theme="light"] body { background: var(--th-bg) !important; color: var(--th-text) !important; }
+html[data-theme="light"] .topo,
+html[data-theme="light"] .th-topbar,
+html[data-theme="light"] .admin-topo { background: var(--th-top) !important; border-color: var(--th-border) !important; }
+html[data-theme="light"] .cartao,
+html[data-theme="light"] .th-panel,
+html[data-theme="light"] .admin-box,
+html[data-theme="light"] .painel,
+html[data-theme="light"] .configuracoes-card { background: var(--th-panel) !important; color: var(--th-text) !important; }
+html[data-theme="light"] .th-card,
+html[data-theme="light"] .th-card-2,
+html[data-theme="light"] .metrica,
+html[data-theme="light"] .atividade-item,
+html[data-theme="light"] .suporte-item,
+html[data-theme="light"] .avaliacao-item,
+html[data-theme="light"] .erros-link,
+html[data-theme="light"] .rodape-vazio { background: var(--th-card-2) !important; color: var(--th-text) !important; }
+html[data-theme="light"] .busca,
+html[data-theme="light"] .select,
+html[data-theme="light"] .th-field input,
+html[data-theme="light"] .th-field select,
+html[data-theme="light"] .th-field textarea,
+html[data-theme="light"] .th-input { background-color: #fff !important; color: var(--th-text) !important; border-color: var(--th-border) !important; }
+html[data-theme="light"] .busca::placeholder { color: var(--th-muted) !important; }
+html[data-theme="light"] .dashboard-link { display: none !important; }

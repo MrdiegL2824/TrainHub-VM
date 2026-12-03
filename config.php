@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+ini_set('pcre.jit', '0');
+
 define('APP_NAME', 'TrainHub');
 define('DEMO_MODE', getenv('DEMO_MODE') !== '0');
 
@@ -511,7 +513,7 @@ if (!headers_sent()) {
         }
 
         $temaCabecalho = <<<'HTML'
-<link rel="stylesheet" href="css/theme.css?v=20261203-2">
+<link rel="stylesheet" href="css/theme.css?v=20261203-3">
 <script>(function(){try{var tema=localStorage.getItem('trainhub-theme');document.documentElement.dataset.theme=tema==='light'?'light':'dark';}catch(error){document.documentElement.dataset.theme='dark';}})();</script>
 HTML;
         $saida = preg_replace('/<\/head>/i', $temaCabecalho . '</head>', $saida, 1) ?? $saida;
@@ -521,10 +523,15 @@ HTML;
             $estilosMenuConta = <<<'HTML'
 <style>
 #trainhub-profile-menu[hidden]{display:none!important}
-#trainhub-profile-menu{position:fixed;z-index:2147483001;width:218px;padding:7px;border:1px solid var(--th-border);border-radius:13px;background:var(--th-panel);color:var(--th-text);box-shadow:0 12px 32px rgba(0,0,0,.28)}
+#trainhub-profile-menu{position:fixed;z-index:2147483001;width:240px;padding:8px;border:1px solid var(--th-border);border-radius:13px;background-color:var(--th-panel,#3c4961)!important;color:var(--th-text,#f4f5f8);box-shadow:0 12px 32px rgba(0,0,0,.28);isolation:isolate}
 #trainhub-profile-menu a{display:flex;min-height:43px;align-items:center;gap:11px;padding:0 12px;border-radius:9px;color:inherit;font:600 14px/1.2 Arial,Helvetica,sans-serif;text-decoration:none}
 #trainhub-profile-menu a:hover,#trainhub-profile-menu a:focus-visible{outline:0;background:var(--th-card-2)}
 #trainhub-profile-menu svg{width:18px;height:18px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#trainhub-profile-menu .trainhub-theme-option{display:flex;width:100%;min-height:42px;align-items:center;gap:11px;border:0;border-radius:9px;padding:0 12px;background:transparent;color:inherit;font:600 14px/1.2 Arial,Helvetica,sans-serif;text-align:left;cursor:pointer}
+#trainhub-profile-menu .trainhub-theme-option:hover,#trainhub-profile-menu .trainhub-theme-option:focus-visible{outline:0;background:var(--th-card-2)}
+#trainhub-profile-menu .trainhub-theme-option[aria-pressed="true"]{background:var(--th-card-2);color:var(--th-blue)}
+#trainhub-profile-menu .trainhub-theme-divider{height:1px;margin:7px 5px;background:var(--th-border)}
+#trainhub-profile-menu .trainhub-theme-option-icon{width:18px;flex:0 0 18px;text-align:center;font-size:17px}
 #trainhub-profile-toggle{padding:0;cursor:pointer;font:inherit}
 #trainhub-profile-toggle:focus-visible{outline:3px solid #6887df;outline-offset:3px}
 </style>
@@ -535,7 +542,10 @@ HTML;
                 : '';
             $menuConta = '<nav id="trainhub-profile-menu" aria-label="Menu da conta" hidden>' . $dashboardItem
                 . '<a href="perfil.php"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Perfil</span></a>'
-                . '<a href="configuracoes.php"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Configurações</span></a></nav>';
+                . '<a href="configuracoes.php"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Configurações</span></a>'
+                . '<div class="trainhub-theme-divider" role="separator"></div>'
+                . '<button class="trainhub-theme-option" type="button" data-tema="light" aria-pressed="false"><span class="trainhub-theme-option-icon" aria-hidden="true">☀</span><span>Tema claro</span></button>'
+                . '<button class="trainhub-theme-option" type="button" data-tema="dark" aria-pressed="false"><span class="trainhub-theme-option-icon" aria-hidden="true">☾</span><span>Tema escuro</span></button></nav>';
         }
 
         $loading = <<<'HTML'
@@ -546,7 +556,6 @@ HTML;
 .trainhub-spinner{width:25px;height:25px;border:3px solid rgba(238,242,251,.3);border-top-color:#4d6fff;border-radius:50%;animation:trainhub-spin .75s linear infinite}
 @keyframes trainhub-spin{to{transform:rotate(360deg)}}
 </style>
-<button id="trainhub-theme-toggle" class="trainhub-theme-toggle" type="button" aria-pressed="false" aria-label="Ativar tema claro"><span class="trainhub-theme-icon" aria-hidden="true">☀</span><span class="trainhub-theme-label">Tema claro</span></button>
 <div id="trainhub-loading" role="status" aria-live="polite" aria-label="Carregando"><div class="trainhub-loading-card"><span class="trainhub-spinner" aria-hidden="true"></span><span>Carregando...</span></div></div>
 HTML;
         $script = <<<'HTML'
@@ -555,6 +564,9 @@ HTML;
         $scriptMenuConta = usuarioLogado() ? <<<'HTML'
 <script>(function(){var header=document.querySelector('.th-topbar,.admin-topo,.topo');var icon=header&&header.querySelector('.th-avatar,.admin-avatar,.perfil,.avatar');var menu=document.getElementById('trainhub-profile-menu');if(!icon||!menu)return;var toggle=document.createElement('button');toggle.type='button';toggle.id='trainhub-profile-toggle';toggle.className=icon.className;toggle.setAttribute('aria-label','Abrir menu da conta');toggle.setAttribute('aria-haspopup','true');toggle.setAttribute('aria-expanded','false');toggle.title='Menu da conta';icon.replaceWith(toggle);function fechar(){menu.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Abrir menu da conta');}function abrir(){menu.hidden=false;toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label','Fechar menu da conta');var r=toggle.getBoundingClientRect();menu.style.right=Math.max(8,window.innerWidth-r.right)+'px';menu.style.top=(r.bottom+8)+'px';var m=menu.getBoundingClientRect();if(m.bottom>window.innerHeight-8){menu.style.top=Math.max(8,r.top-m.height-8)+'px';}}toggle.addEventListener('click',function(){if(menu.hidden)abrir();else fechar();});document.addEventListener('click',function(e){if(!menu.hidden&&!menu.contains(e.target)&&!toggle.contains(e.target))fechar();});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!menu.hidden){fechar();toggle.focus();}});window.addEventListener('resize',function(){if(!menu.hidden)abrir();});menu.addEventListener('click',function(e){if(e.target.closest('a'))fechar();});})();</script>
 HTML : '';
-        return preg_replace('/<\/body>/i', $loading . $script . $menuConta . $scriptMenuConta . '</body>', $saida, 1) ?? $saida;
+        $scriptTemas = usuarioLogado() ? <<<'HTML'
+<script>(function(){var root=document.documentElement;var botoes=document.querySelectorAll('#trainhub-profile-menu [data-tema]');function aplicar(tema,salvar){tema=tema==='light'?'light':'dark';root.dataset.theme=tema;botoes.forEach(function(botao){botao.setAttribute('aria-pressed',botao.dataset.tema===tema?'true':'false');});if(salvar){try{localStorage.setItem('trainhub-theme',tema);}catch(error){}}}aplicar(root.dataset.theme,false);botoes.forEach(function(botao){botao.addEventListener('click',function(){aplicar(botao.dataset.tema,true);});});})();</script>
+HTML : '';
+        return preg_replace('/<\/body>/i', $loading . $script . $menuConta . $scriptMenuConta . $scriptTemas . '</body>', $saida, 1) ?? $saida;
     });
 }

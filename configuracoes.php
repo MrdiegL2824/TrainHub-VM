@@ -22,9 +22,6 @@ $usuario = $stmt->fetch() ?: ['nome' => 'Usuário', 'email' => ''];
         .configuracoes-icone svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
         .configuracoes-identidade h2,.configuracoes-identidade p{margin:0}
         .configuracoes-identidade p,.configuracoes-ajuda{color:var(--th-muted)}
-        .configuracoes-temas{display:flex;flex-wrap:wrap;gap:10px}
-        .configuracoes-temas button{min-width:150px}
-        @media(max-width:520px){.configuracoes-temas button{flex:1}}
     </style>
 </head>
 <body>
@@ -38,13 +35,8 @@ $usuario = $stmt->fetch() ?: ['nome' => 'Usuário', 'email' => ''];
     <section class="th-panel configuracoes-card" aria-labelledby="aparencia-titulo">
         <div class="configuracoes-identidade">
             <span class="configuracoes-icone" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18V3Z"/></svg></span>
-            <div><h2 id="aparencia-titulo">Aparência</h2><p>Escolha como o TrainHub aparece neste dispositivo.</p></div>
+            <div><h2 id="aparencia-titulo">Aparência</h2><p>Para trocar entre os temas claro e escuro, abra o menu pelo ícone do perfil.</p></div>
         </div>
-        <div class="configuracoes-temas" role="group" aria-label="Escolher tema">
-            <button class="th-button th-button-secondary" type="button" data-tema="light">☀ Tema claro</button>
-            <button class="th-button th-button-secondary" type="button" data-tema="dark">☾ Tema escuro</button>
-        </div>
-        <p class="configuracoes-ajuda">A preferência fica salva neste navegador e é aplicada às páginas do TrainHub.</p>
     </section>
     <section class="th-panel configuracoes-card" style="margin-top:18px" aria-labelledby="conta-titulo">
         <div class="configuracoes-identidade">
@@ -54,17 +46,5 @@ $usuario = $stmt->fetch() ?: ['nome' => 'Usuário', 'email' => ''];
         <a class="th-button" href="perfil.php">Gerenciar perfil e senha</a>
     </section>
 </main>
-<script>
-document.querySelectorAll('[data-tema]').forEach(function(botao){
-    botao.addEventListener('click',function(){
-        var tema=botao.dataset.tema;
-        if(document.documentElement.dataset.theme!==tema){
-            var alternador=document.getElementById('trainhub-theme-toggle');
-            if(alternador) alternador.click();
-            else {document.documentElement.dataset.theme=tema;try{localStorage.setItem('trainhub-theme',tema);}catch(error){}}
-        }
-    });
-});
-</script>
 </body>
 </html>
