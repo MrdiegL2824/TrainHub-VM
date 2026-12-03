@@ -90,7 +90,7 @@ function executarComandosEsquema(PDO $pdo, array $comandos): bool
 }
 
 $versaoEsquema = 2026120301;
-$versaoSeedAvaliacoes = 2026120302;
+$versaoSeedAvaliacoes = 2026120303;
 $executarMigracoes = !$usingPostgres || getenv('TRAINHUB_RUN_MIGRATIONS') === '1';
 $esquemaAtualizado = false;
 if ($usingPostgres && $executarMigracoes) {
@@ -516,6 +516,28 @@ if (!headers_sent()) {
 HTML;
         $saida = preg_replace('/<\/head>/i', $temaCabecalho . '</head>', $saida, 1) ?? $saida;
 
+        $menuConta = '';
+        if (usuarioLogado()) {
+            $estilosMenuConta = <<<'HTML'
+<style>
+#trainhub-profile-menu[hidden]{display:none!important}
+#trainhub-profile-menu{position:fixed;z-index:2147483001;width:218px;padding:7px;border:1px solid var(--th-border);border-radius:13px;background:var(--th-panel);color:var(--th-text);box-shadow:0 12px 32px rgba(0,0,0,.28)}
+#trainhub-profile-menu a{display:flex;min-height:43px;align-items:center;gap:11px;padding:0 12px;border-radius:9px;color:inherit;font:600 14px/1.2 Arial,Helvetica,sans-serif;text-decoration:none}
+#trainhub-profile-menu a:hover,#trainhub-profile-menu a:focus-visible{outline:0;background:var(--th-card-2)}
+#trainhub-profile-menu svg{width:18px;height:18px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#trainhub-profile-toggle{padding:0;cursor:pointer;font:inherit}
+#trainhub-profile-toggle:focus-visible{outline:3px solid #6887df;outline-offset:3px}
+</style>
+HTML;
+            $saida = preg_replace('/<\/head>/i', $estilosMenuConta . '</head>', $saida, 1) ?? $saida;
+            $dashboardItem = temPerfil('admin')
+                ? '<a href="dashboard.php"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg><span>Dashboard</span></a>'
+                : '';
+            $menuConta = '<nav id="trainhub-profile-menu" aria-label="Menu da conta" hidden>' . $dashboardItem
+                . '<a href="perfil.php"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Perfil</span></a>'
+                . '<a href="configuracoes.php"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Configurações</span></a></nav>';
+        }
+
         $loading = <<<'HTML'
 <style>
 #trainhub-loading{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:rgba(20,29,45,.74);opacity:0;pointer-events:none;transition:opacity .12s ease}
@@ -530,6 +552,9 @@ HTML;
         $script = <<<'HTML'
 <script>(function(){var root=document.documentElement;var loading=document.getElementById('trainhub-loading');var botaoTema=document.getElementById('trainhub-theme-toggle');var cabecalho=document.querySelector('.th-topbar,.admin-topo,.topo');if(botaoTema&&cabecalho){var perfil=cabecalho.querySelector('.th-avatar,.admin-avatar,.avatar');if(perfil){cabecalho.insertBefore(botaoTema,perfil);}else{cabecalho.appendChild(botaoTema);}botaoTema.classList.add('trainhub-theme-in-header');}function aplicarTema(tema,salvar){tema=tema==='light'?'light':'dark';root.dataset.theme=tema;if(botaoTema){var claro=tema==='light';botaoTema.setAttribute('aria-pressed',claro?'true':'false');botaoTema.setAttribute('aria-label',claro?'Ativar tema escuro':'Ativar tema claro');botaoTema.title=claro?'Ativar tema escuro':'Ativar tema claro';botaoTema.querySelector('.trainhub-theme-icon').textContent=claro?'☾':'☀';botaoTema.querySelector('.trainhub-theme-label').textContent=claro?'Tema escuro':'Tema claro';}if(salvar){try{localStorage.setItem('trainhub-theme',tema);}catch(error){}}}aplicarTema(root.dataset.theme,false);if(botaoTema){botaoTema.addEventListener('click',function(){aplicarTema(root.dataset.theme==='dark'?'light':'dark',true);});}function mostrar(){if(loading){loading.classList.add('ativo');document.body.setAttribute('aria-busy','true');}}function esconder(){if(loading){loading.classList.remove('ativo');document.body.removeAttribute('aria-busy');}}function urlInterna(link){var url;try{url=new URL(link.href,window.location.href);}catch(error){return null;}if(url.origin!==window.location.origin||url.pathname.indexOf('/api/')===0||url.pathname.endsWith('/logout.php')||(url.pathname===window.location.pathname&&url.search===window.location.search)){return null;}return url;}function veioDaMesmaOrigem(){try{return Boolean(document.referrer)&&new URL(document.referrer).origin===window.location.origin;}catch(error){return false;}}document.addEventListener('pointerover',function(event){var alvo=event.target;var link=alvo&&alvo.closest?alvo.closest('a[href]'):null;if(!link||link.dataset.prefetched||link.target==='_blank'||link.hasAttribute('download')){return;}var url=urlInterna(link);if(!url){return;}link.dataset.prefetched='1';var prefetch=document.createElement('link');prefetch.rel='prefetch';prefetch.href=url.href;document.head.appendChild(prefetch);},true);document.addEventListener('click',function(event){var alvo=event.target;var link=alvo&&alvo.closest?alvo.closest('a[href]'):null;if(!link||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||link.target==='_blank'||link.hasAttribute('download')){return;}var voltar=link.matches('a.th-back,a.admin-voltar,a.voltar,a.btn-voltar');if(voltar&&window.history.length>1&&veioDaMesmaOrigem()){event.preventDefault();mostrar();window.history.back();return;}if(urlInterna(link)){mostrar();}},true);document.addEventListener('submit',function(event){var formulario=event.target;if(formulario&&formulario.target!=='_blank'){window.setTimeout(function(){if(!event.defaultPrevented){mostrar();}},0);}},true);window.addEventListener('pageshow',esconder);window.addEventListener('load',function(){window.setTimeout(esconder,120);});})();</script>
 HTML;
-        return preg_replace('/<\/body>/i', $loading . $script . '</body>', $saida, 1) ?? $saida;
+        $scriptMenuConta = usuarioLogado() ? <<<'HTML'
+<script>(function(){var header=document.querySelector('.th-topbar,.admin-topo,.topo');var icon=header&&header.querySelector('.th-avatar,.admin-avatar,.perfil,.avatar');var menu=document.getElementById('trainhub-profile-menu');if(!icon||!menu)return;var toggle=document.createElement('button');toggle.type='button';toggle.id='trainhub-profile-toggle';toggle.className=icon.className;toggle.setAttribute('aria-label','Abrir menu da conta');toggle.setAttribute('aria-haspopup','true');toggle.setAttribute('aria-expanded','false');toggle.title='Menu da conta';icon.replaceWith(toggle);function fechar(){menu.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Abrir menu da conta');}function abrir(){menu.hidden=false;toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label','Fechar menu da conta');var r=toggle.getBoundingClientRect();menu.style.right=Math.max(8,window.innerWidth-r.right)+'px';menu.style.top=(r.bottom+8)+'px';var m=menu.getBoundingClientRect();if(m.bottom>window.innerHeight-8){menu.style.top=Math.max(8,r.top-m.height-8)+'px';}}toggle.addEventListener('click',function(){if(menu.hidden)abrir();else fechar();});document.addEventListener('click',function(e){if(!menu.hidden&&!menu.contains(e.target)&&!toggle.contains(e.target))fechar();});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!menu.hidden){fechar();toggle.focus();}});window.addEventListener('resize',function(){if(!menu.hidden)abrir();});menu.addEventListener('click',function(e){if(e.target.closest('a'))fechar();});})();</script>
+HTML : '';
+        return preg_replace('/<\/body>/i', $loading . $script . $menuConta . $scriptMenuConta . '</body>', $saida, 1) ?? $saida;
     });
 }

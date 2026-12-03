@@ -11,6 +11,7 @@ $sucesso = '';
 $resultado = null;
 $avaliacaoId = max(0, (int) ($_GET['id'] ?? $_POST['avaliacao_id'] ?? 0));
 $treinamentoId = max(0, (int) ($_GET['treinamento_id'] ?? $_POST['treinamento_id'] ?? 0));
+$editarAvaliacaoId = max(0, (int) ($_GET['editar'] ?? $_POST['editar_avaliacao_id'] ?? 0));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $acao = (string) ($_POST['acao'] ?? '');
@@ -30,10 +31,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($treinamentoId < 1 || mb_strlen($titulo) < 3 || $notaMinima < 0 || $notaMinima > 10) {
                     $erro = 'Informe treinamento, título e nota mínima entre 0 e 10.';
                 } else {
-                    $stmt = $pdo->prepare('INSERT INTO avaliacoes (treinamento_id, titulo, descricao, nota_minima, ativa, max_tentativas) VALUES (?, ?, ?, ?, ?, ?)');
-                    $stmt->execute([$treinamentoId, $titulo, $descricao, $notaMinima, $ativa, $maxTentativas]);
-                    registrarAtividade($pdo, $usuarioId, 'criou a avaliação', $titulo);
-                    $sucesso = 'Avaliação cadastrada.';
+                    if ($editarAvaliacaoId > 0) {
+                        $stmt = $pdo->prepare('UPDATE avaliacoes SET treinamento_id = ?, titulo = ?, descricao = ?, nota_minima = ?, ativa = ?, max_tentativas = ?, atualizado_em = CURRENT_TIMESTAMP WHERE id = ?');
+                        $stmt->execute([$treinamentoId, $titulo, $descricao, $notaMinima, $ativa, $maxTentativas, $editarAvaliacaoId]);
+                        registrarAtividade($pdo, $usuarioId, 'editou a avaliação', $titulo);
+                        $avaliacaoId = $editarAvaliacaoId;
+                        $sucesso = 'Avaliação atualizada.';
+                    } else {
+                        $stmt = $pdo->prepare('INSERT INTO avaliacoes (treinamento_id, titulo, descricao, nota_minima, ativa, max_tentativas) VALUES (?, ?, ?, ?, ?, ?)');
+                        $stmt->execute([$treinamentoId, $titulo, $descricao, $notaMinima, $ativa, $maxTentativas]);
+                        registrarAtividade($pdo, $usuarioId, 'criou a avaliação', $titulo);
+                        $sucesso = 'Avaliação cadastrada.';
+                    }
                 }
             } elseif ($acao === 'adicionar_pergunta') {
                 $enunciado = trim((string) ($_POST['enunciado'] ?? ''));
@@ -141,6 +150,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $treinamentos = $pdo->query('SELECT id, titulo FROM treinamentos ORDER BY titulo')->fetchAll();
+$edicaoAvaliacao = ['id' => 0, 'treinamento_id' => $treinamentoId, 'titulo' => '', 'descricao' => '', 'nota_minima' => '6', 'max_tentativas' => 3, 'ativa' => true];
+if ($ehAdmin && $editarAvaliacaoId > 0) {
+    $stmt = $pdo->prepare('SELECT id, treinamento_id, titulo, descricao, nota_minima, max_tentativas, ativa FROM avaliacoes WHERE id = ? LIMIT 1');
+    $stmt->execute([$editarAvaliacaoId]);
+    $edicaoAvaliacao = $stmt->fetch() ?: $edicaoAvaliacao;
+    $treinamentoId = (int) $edicaoAvaliacao['treinamento_id'];
+}
 $sqlAvaliacoes = "SELECT av.*, t.titulo AS treinamento_titulo, COUNT(p.id) AS total_perguntas FROM avaliacoes av JOIN treinamentos t ON t.id = av.treinamento_id LEFT JOIN perguntas_avaliacao p ON p.avaliacao_id = av.id";
 $filtros = [];
 $params = [];
@@ -333,4 +349,44 @@ $stmt->execute([$usuarioId]); $historico = $stmt->fetchAll();
     }, true);
 })();
 </script>
+<?php if ($ehAdmin): ?>
+<script>
+(function () {
+    const editing = <?php echo json_encode($edicaoAvaliacao, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+    const panel = document.querySelector('.th-grid > aside.th-panel');
+    if (!panel) return;
+    panel.id = 'formulario';
+    const form = panel.querySelector('form');
+    if (!editing.id && editing.treinamento_id) {
+        form.querySelector('[name="treinamento_id"]').value = editing.treinamento_id;
+    }
+    if (editing.id) {
+        panel.querySelector('h2').textContent = 'Editar avaliação';
+        form.querySelector('[name="treinamento_id"]').value = editing.treinamento_id;
+        form.querySelector('[name="titulo"]').value = editing.titulo;
+        form.querySelector('[name="descricao"]').value = editing.descricao || '';
+        form.querySelector('[name="nota_minima"]').value = editing.nota_minima;
+        form.querySelector('[name="max_tentativas"]').value = editing.max_tentativas;
+        form.querySelector('[name="ativa"]').checked = editing.ativa === true || ['1', 't', 'true'].includes(String(editing.ativa).toLowerCase());
+        const hidden = document.createElement('input');
+        hidden.type = 'hidden'; hidden.name = 'editar_avaliacao_id'; hidden.value = editing.id;
+        form.appendChild(hidden);
+        form.querySelector('button').textContent = 'Salvar alterações';
+    }
+    document.querySelectorAll('.avaliacao-card').forEach(function (card) {
+        const open = card.querySelector('a.th-button[href*="avaliacoes.php?id="]');
+        if (!open) return;
+        const id = new URL(open.href).searchParams.get('id');
+        const edit = document.createElement('a');
+        edit.className = 'th-button th-button-secondary';
+        edit.href = 'avaliacoes.php?id=' + encodeURIComponent(id) + '&editar=' + encodeURIComponent(id) + '#formulario';
+        edit.textContent = 'Editar';
+        open.parentElement.insertBefore(edit, open);
+    });
+    if (editing.id || new URLSearchParams(location.search).has('novo')) {
+        requestAnimationFrame(function () { panel.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    }
+})();
+</script>
+<?php endif; ?>
 </body></html>

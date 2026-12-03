@@ -1,5 +1,8 @@
 <?php
 require_once __DIR__ . '/includes/aulas-app.php';
+if (isset($_GET['novo'])) {
+    echo '<script>const formPanel=document.querySelector(".th-grid > aside.th-panel");if(formPanel){formPanel.id="formulario";formPanel.scrollIntoView({behavior:"smooth",block:"start"});}</script>';
+}
 exit;
 require_once 'config.php';
 exigirLogin();

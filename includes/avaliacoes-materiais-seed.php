@@ -3,17 +3,36 @@ declare(strict_types=1);
 
 function trainhubCriarAvaliacaoDeMaterial(PDO $pdo, int $treinamentoId, string $titulo, array $perguntas): void
 {
-    $stmt = $pdo->prepare('SELECT id FROM avaliacoes WHERE treinamento_id = ? AND titulo = ? LIMIT 1');
+    $stmt = $pdo->prepare(
+        'SELECT av.id FROM avaliacoes av
+         WHERE av.treinamento_id = ?
+           AND NOT EXISTS (SELECT 1 FROM perguntas_avaliacao p WHERE p.avaliacao_id = av.id)
+         ORDER BY CASE WHEN av.titulo = ? THEN 0 ELSE 1 END, av.id
+         LIMIT 1'
+    );
     $stmt->execute([$treinamentoId, $titulo]);
     $avaliacaoId = (int) $stmt->fetchColumn();
 
     if ($avaliacaoId < 1) {
-        $sql = 'INSERT INTO avaliacoes (treinamento_id, titulo, descricao, nota_minima, ativa, max_tentativas) VALUES (?, ?, ?, 6, TRUE, 3)';
+        $stmt = $pdo->prepare(
+            'SELECT av.id FROM avaliacoes av
+             WHERE av.treinamento_id = ?
+               AND EXISTS (SELECT 1 FROM perguntas_avaliacao p WHERE p.avaliacao_id = av.id)
+             ORDER BY av.id LIMIT 1'
+        );
+        $stmt->execute([$treinamentoId]);
+        if ($stmt->fetchColumn() !== false) {
+            return;
+        }
+    }
+
+    if ($avaliacaoId < 1) {
+        $sql = 'INSERT INTO avaliacoes (treinamento_id, titulo, descricao, nota_minima, ativa, max_tentativas) VALUES (?, ?, ?, 7, TRUE, 1)';
         if (bancoPostgres($pdo)) {
             $sql .= ' RETURNING id';
         }
         $stmt = $pdo->prepare($sql);
-        $stmt->execute([$treinamentoId, $titulo, 'Avaliação final criada a partir dos materiais PDF vinculados aos treinamentos de Redes e Sistemas.']);
+        $stmt->execute([$treinamentoId, $titulo, 'Avaliação final baseada nos materiais de estudo deste curso.']);
         $avaliacaoId = bancoPostgres($pdo) ? (int) $stmt->fetchColumn() : (int) $pdo->lastInsertId();
     }
 
@@ -22,6 +41,9 @@ function trainhubCriarAvaliacaoDeMaterial(PDO $pdo, int $treinamentoId, string $
     if ((int) $stmt->fetchColumn() > 0) {
         return;
     }
+
+    $stmt = $pdo->prepare('UPDATE avaliacoes SET titulo = ?, descricao = ?, nota_minima = 7, ativa = TRUE, max_tentativas = 1, atualizado_em = CURRENT_TIMESTAMP WHERE id = ?');
+    $stmt->execute([$titulo, 'Avaliação final baseada nos materiais de estudo deste curso.', $avaliacaoId]);
 
     $pdo->beginTransaction();
     try {
@@ -57,15 +79,25 @@ function trainhubCriarAvaliacaoDeMaterial(PDO $pdo, int $treinamentoId, string $
 
 function trainhubGarantirAvaliacoesDosMateriais(PDO $pdo): void
 {
-    $questoesRedes = [
-        ['Qual conjunto de dispositivos aparece no material como parte de uma rede?', ['Switch, roteador, ponto de acesso e firewall', 'Processador, memória RAM, teclado e monitor', 'Compilador, editor, navegador e planilha', 'Kernel, thread, paginação e arquivo'], 0],
-        ['Quais conceitos aparecem juntos no conteúdo sobre escopo e comunicação?', ['LAN, WAN, internet e cliente-servidor', 'RAM, paginação, threads e processos', 'Máscara, kernel, firewall e arquivos', 'Ping, usuário, gateway e armazenamento'], 0],
-        ['Por que o material recomenda relacionar latência com a experiência do usuário?', ['Porque maior demora na comunicação pode tornar as interações mais lentas', 'Porque latência informa o tamanho do disco', 'Porque latência substitui a necessidade de segurança', 'Porque latência indica qual usuário está conectado'], 0],
-        ['Qual atividade faz parte do checklist de revisão de redes?', ['Descrever o caminho de uma requisição', 'Alterar configurações sem registrar resultados', 'Remover o gateway para testar a internet', 'Desativar o firewall antes de medir latência'], 0],
-        ['Quais informações de configuração IPv4 o material recomenda identificar?', ['Endereço IP, máscara, gateway e DNS', 'Kernel, thread, processo e paginação', 'Usuário, arquivo, RAM e armazenamento', 'Switch, monitor, teclado e sistema operacional'], 0],
-        ['Um teste por endereço IP funciona, mas a consulta de nome com nslookup falha. Qual hipótese deve ser investigada?', ['Resolução DNS', 'Memória virtual', 'Permissão de arquivo', 'Estado de uma thread'], 0],
-        ['Qual conjunto de comandos é citado para diagnóstico de conectividade e nomes?', ['ping, tracert e nslookup', 'mkdir, chmod e grep', 'tasklist, format e compile', 'login, kernel e paginação'], 0],
-        ['O que deve ser feito antes de alterar uma configuração durante o diagnóstico?', ['Registrar evidências e resultados dos testes', 'Apagar os resultados anteriores', 'Mudar vários parâmetros ao mesmo tempo', 'Concluir que toda falha é de DNS'], 0],
+    $questoesRedesBasicas = [
+        ['Qual é a principal função de um switch em uma rede local?', ['Encaminhar quadros entre dispositivos da LAN usando endereços MAC', 'Traduzir nomes de domínio em endereços IP', 'Atribuir automaticamente endereços IP aos clientes', 'Conectar redes diferentes usando exclusivamente endereços DNS'], 0],
+        ['Qual alternativa diferencia corretamente LAN e WAN?', ['LAN atende uma área local; WAN interliga redes em áreas geográficas maiores', 'LAN é sempre sem fio; WAN é sempre cabeada', 'LAN usa IPv4; WAN usa somente IPv6', 'LAN conecta apenas servidores; WAN conecta apenas clientes'], 0],
+        ['Qual é o papel típico de um roteador?', ['Encaminhar pacotes entre redes IP diferentes', 'Armazenar arquivos compartilhados para todos os usuários', 'Converter endereços MAC em nomes de domínio', 'Substituir os pontos de acesso sem fio'], 0],
+        ['Para que serve um ponto de acesso sem fio?', ['Conectar dispositivos Wi-Fi à rede local', 'Distribuir nomes DNS autoritativos', 'Substituir a máscara de sub-rede', 'Medir o espaço livre em disco'], 0],
+        ['O que o serviço DHCP normalmente fornece a um cliente?', ['Configuração IP, como endereço, máscara, gateway e DNS', 'Uma rota física permanente entre continentes', 'A senha do roteador e a chave privada do servidor', 'Uma lista de endereços MAC bloqueados'], 0],
+        ['Qual é a função principal do DNS?', ['Resolver nomes de domínio para endereços IP', 'Encaminhar quadros Ethernet com base em endereços MAC', 'Criptografar todo o tráfego da rede local', 'Atribuir portas USB aos computadores'], 0],
+        ['O que a latência representa em uma comunicação de rede?', ['O tempo que os dados levam para percorrer o caminho entre origem e destino', 'A quantidade total de arquivos armazenados no servidor', 'O número de dispositivos conectados ao switch', 'A velocidade de rotação do disco rígido'], 0],
+        ['Em uma arquitetura cliente-servidor, como ocorre a comunicação?', ['O cliente envia uma solicitação e o servidor processa e responde', 'O servidor solicita que cada cliente encaminhe quadros MAC', 'O cliente substitui o roteador e define rotas globais', 'Os dois equipamentos só se comunicam por Bluetooth'], 0],
+    ];
+    $questoesIPv4 = [
+        ['Quantos bits formam um endereço IPv4?', ['32 bits', '16 bits', '48 bits', '128 bits'], 0],
+        ['Qual máscara corresponde ao prefixo IPv4 /24?', ['255.255.255.0', '255.255.0.0', '255.0.0.0', '255.255.255.128'], 0],
+        ['Em uma rede IPv4, para que serve a máscara de sub-rede?', ['Separar a parte que identifica a rede da parte que identifica o host', 'Indicar o endereço físico MAC da placa', 'Definir o nome DNS do computador', 'Criptografar pacotes antes do roteamento'], 0],
+        ['Quando um host precisa enviar dados para outra rede, qual configuração indica o próximo salto local?', ['Gateway padrão', 'Servidor DNS secundário', 'Endereço de loopback', 'Máscara de broadcast'], 0],
+        ['Dois computadores estão na mesma sub-rede quando, usando o mesmo prefixo, o que coincide?', ['A parte de rede calculada a partir do endereço e da máscara', 'O endereço MAC completo', 'O último octeto do endereço obrigatoriamente', 'O nome do servidor DNS'], 0],
+        ['O comando ping é útil principalmente para verificar o quê?', ['Alcance e tempo de resposta de um destino IP', 'Conteúdo de uma tabela DNS autoritativa', 'Quantidade de memória RAM livre', 'Lista de usuários autenticados no sistema'], 0],
+        ['O que uma ferramenta de traceroute/tracert ajuda a identificar?', ['Os saltos de roteamento percorridos até um destino', 'A senha usada pelo ponto de acesso', 'A máscara aplicada pelo servidor DHCP', 'Os arquivos transferidos pelo DNS'], 0],
+        ['O acesso a um servidor pelo endereço IP funciona, mas pelo nome falha. Qual serviço deve ser investigado primeiro?', ['DNS', 'DHCP', 'NTP', 'SSH'], 0],
     ];
     $questoesSistemas = [
         ['Segundo o material, qual é a função geral do sistema operacional?', ['Intermediar o hardware e as aplicações', 'Substituir todos os dispositivos de rede', 'Armazenar apenas cópias de segurança', 'Converter toda aplicação em uma página web'], 0],
@@ -81,19 +113,22 @@ function trainhubGarantirAvaliacoesDosMateriais(PDO $pdo): void
     // A área Redes recebe uma prova para cada um de seus dois treinamentos publicados.
     $stmtRedes = $pdo->prepare(
         "SELECT t.id, t.titulo,
-                SUM(CASE WHEN LOWER(COALESCE(m.arquivo, '')) LIKE ? OR LOWER(COALESCE(m.arquivo, '')) LIKE ? THEN 1 ELSE 0 END) AS materiais_redes
+                SUM(CASE WHEN LOWER(COALESCE(m.arquivo, '')) LIKE ? THEN 1 ELSE 0 END) AS materiais_basicos,
+                SUM(CASE WHEN LOWER(COALESCE(m.arquivo, '')) LIKE ? THEN 1 ELSE 0 END) AS materiais_ipv4
          FROM treinamentos t
          JOIN areas ar ON ar.id = t.area_id
          LEFT JOIN aulas a ON a.treinamento_id = t.id
          LEFT JOIN materiais m ON m.aula_id = a.id
          WHERE LOWER(ar.nome) LIKE ? AND t.status = 'publicado'
          GROUP BY t.id, t.titulo
-         ORDER BY materiais_redes DESC, t.id ASC
+         HAVING SUM(CASE WHEN LOWER(COALESCE(m.arquivo, '')) LIKE ? OR LOWER(COALESCE(m.arquivo, '')) LIKE ? THEN 1 ELSE 0 END) > 0
+         ORDER BY COUNT(m.id) DESC, t.id ASC
          LIMIT 2"
     );
-    $stmtRedes->execute(['%redes-conceitos-basicos.pdf%', '%redes-ipv4-diagnostico.pdf%', '%redes%']);
+    $stmtRedes->execute(['%redes-conceitos-basicos.pdf%', '%redes-ipv4-diagnostico.pdf%', '%redes%', '%redes-conceitos-basicos.pdf%', '%redes-ipv4-diagnostico.pdf%']);
     foreach ($stmtRedes->fetchAll(PDO::FETCH_ASSOC) as $treinamento) {
-        trainhubCriarAvaliacaoDeMaterial($pdo, (int) $treinamento['id'], mb_substr('Avaliação final - ' . $treinamento['titulo'], 0, 200), $questoesRedes);
+        $questoes = (int) $treinamento['materiais_ipv4'] > (int) $treinamento['materiais_basicos'] ? $questoesIPv4 : $questoesRedesBasicas;
+        trainhubCriarAvaliacaoDeMaterial($pdo, (int) $treinamento['id'], mb_substr('Avaliação final - ' . $treinamento['titulo'], 0, 200), $questoes);
     }
 
     // Os treinamentos que possuem os PDFs de Sistemas também recebem sua avaliação correspondente.

@@ -1,5 +1,9 @@
 <?php
 require_once __DIR__ . '/includes/areas-app.php';
+echo '<script>var subtitle=document.querySelector(".th-heading p");if(subtitle)subtitle.textContent="Cada área reúne cursos e seus conteúdos.";document.querySelectorAll(".th-grid > section .th-card-row").forEach(function(card){var edit=card.querySelector("a[href*=\"areas.php?editar=\"]");if(!edit)return;var id=new URL(edit.href).searchParams.get("editar");var manage=document.createElement("a");manage.className="th-button th-button-secondary";manage.href="treinamentos.php?area_id="+encodeURIComponent(id);manage.textContent="Gerenciar cursos";edit.parentElement.insertBefore(manage,edit);});</script>';
+if (isset($_GET['novo'])) {
+    echo '<script>const formPanel=document.querySelector(".th-grid > aside.th-panel");if(formPanel){formPanel.id="formulario";formPanel.scrollIntoView({behavior:"smooth",block:"start"});}</script>';
+}
 exit;
 require_once 'config.php';
 exigirLogin();

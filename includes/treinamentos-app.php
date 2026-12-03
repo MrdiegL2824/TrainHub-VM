@@ -7,6 +7,7 @@ exigirAdmin();
 $erro = '';
 $sucesso = '';
 $editarId = max(0, (int) ($_GET['editar'] ?? $_POST['treinamento_id'] ?? 0));
+$areaFiltrada = max(0, (int) ($_GET['area_id'] ?? 0));
 $validarData = static function (string $valor): bool {
     if ($valor === '') {
         return true;
@@ -73,8 +74,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $areas = $pdo->query('SELECT id, nome FROM areas ORDER BY nome')->fetchAll();
-$treinamentos = $pdo->query('SELECT t.*, a.nome AS area_nome, (SELECT COUNT(*) FROM aulas au WHERE au.treinamento_id=t.id) AS total_aulas FROM treinamentos t JOIN areas a ON a.id=t.area_id ORDER BY t.criado_em DESC')->fetchAll();
-$edicao = ['id' => 0, 'area_id' => '', 'titulo' => '', 'descricao' => '', 'carga_horaria' => '1', 'data_inicio' => '', 'data_fim' => '', 'status' => 'rascunho'];
+if ($areaFiltrada > 0) {
+    $stmt = $pdo->prepare('SELECT t.*, a.nome AS area_nome, (SELECT COUNT(*) FROM aulas au WHERE au.treinamento_id=t.id) AS total_aulas FROM treinamentos t JOIN areas a ON a.id=t.area_id WHERE t.area_id=? ORDER BY t.criado_em DESC');
+    $stmt->execute([$areaFiltrada]);
+} else {
+    $stmt = $pdo->query('SELECT t.*, a.nome AS area_nome, (SELECT COUNT(*) FROM aulas au WHERE au.treinamento_id=t.id) AS total_aulas FROM treinamentos t JOIN areas a ON a.id=t.area_id ORDER BY t.criado_em DESC');
+}
+$treinamentos = $stmt->fetchAll();
+$edicao = ['id' => 0, 'area_id' => $areaFiltrada ?: '', 'titulo' => '', 'descricao' => '', 'carga_horaria' => '1', 'data_inicio' => '', 'data_fim' => '', 'status' => 'rascunho'];
 if ($editarId > 0) {
     $stmt = $pdo->prepare('SELECT * FROM treinamentos WHERE id=?');
     $stmt->execute([$editarId]);
@@ -90,19 +97,19 @@ if ($editarId > 0) {
 <header class="th-topbar"><a class="th-logo" href="dashboard.php"><img src="assets/logo.png" alt="TrainHub"></a><a class="th-avatar" href="perfil.php" aria-label="Perfil">●</a></header>
 <main class="th-shell">
     <a class="th-back" href="dashboard.php">←</a>
-    <div class="th-heading"><div><h1>Treinamentos</h1><p>Cadastre, publique e organize os treinamentos da plataforma.</p></div></div>
+    <div class="th-heading"><div><h1>Cursos / treinamentos</h1><p>Uma área contém cursos; cada curso é organizado em aulas, materiais e avaliações.</p></div></div>
     <?php if ($erro): ?><p class="th-alert th-alert-error"><?php echo esc($erro); ?></p><?php endif; ?>
     <?php if ($sucesso): ?><p class="th-alert th-alert-success"><?php echo esc($sucesso); ?></p><?php endif; ?>
     <div class="th-grid">
         <section class="th-panel">
-            <h2>Treinamentos cadastrados</h2>
+            <h2><?php echo $areaFiltrada ? 'Cursos desta área' : 'Cursos cadastrados'; ?></h2>
             <div class="th-list">
                 <?php if (!$treinamentos): ?><p class="th-empty">Nenhum treinamento cadastrado.</p><?php endif; ?>
                 <?php foreach ($treinamentos as $item): ?>
                     <article class="th-card">
                         <div class="th-card-row"><div><span class="th-meta"><?php echo esc($item['area_nome']); ?></span><h3><?php echo esc($item['titulo']); ?></h3></div><span class="th-badge <?php echo $item['status'] === 'publicado' ? 'th-badge-success' : ($item['status'] === 'arquivado' ? 'th-badge-danger' : 'th-badge-warning'); ?>"><?php echo esc($item['status']); ?></span></div>
                         <p><?php echo esc($item['descricao'] ?: 'Sem descrição.'); ?></p>
-                        <div class="th-card-row"><span class="th-meta"><?php echo esc($item['carga_horaria']); ?>h · <?php echo (int) $item['total_aulas']; ?> aulas<?php if (!empty($item['data_inicio']) || !empty($item['data_fim'])): ?> · <?php echo esc($item['data_inicio'] ?: 'sem início'); ?> → <?php echo esc($item['data_fim'] ?: 'sem fim'); ?><?php endif; ?></span><div class="th-actions"><a class="th-button th-button-secondary" href="treinamento-detalhe.php?id=<?php echo (int) $item['id']; ?>">Visualizar</a><a class="th-button" href="treinamentos.php?editar=<?php echo (int) $item['id']; ?>">Editar</a></div></div>
+                        <div class="th-card-row"><span class="th-meta"><?php echo esc($item['carga_horaria']); ?>h · <?php echo (int) $item['total_aulas']; ?> aulas<?php if (!empty($item['data_inicio']) || !empty($item['data_fim'])): ?> · <?php echo esc($item['data_inicio'] ?: 'sem início'); ?> → <?php echo esc($item['data_fim'] ?: 'sem fim'); ?><?php endif; ?></span><div class="th-actions"><a class="th-button th-button-secondary" href="treinamento-detalhe.php?id=<?php echo (int) $item['id']; ?>">Abrir curso</a><a class="th-button" href="treinamentos.php?editar=<?php echo (int) $item['id']; ?>&amp;area_id=<?php echo $areaFiltrada; ?>">Editar</a></div></div>
                     </article>
                 <?php endforeach; ?>
             </div>

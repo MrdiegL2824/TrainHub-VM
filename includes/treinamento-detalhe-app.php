@@ -84,20 +84,20 @@ $avaliacoes = $stmt->fetchAll();
         </aside>
     </section>
     <section class="th-panel curso-unidades">
-        <div class="th-card-row"><h2>Unidades curriculares</h2><?php if (temPerfil('admin')): ?><a class="th-button" href="aulas.php?treinamento_id=<?php echo $id; ?>">+ Cadastrar aula</a><?php endif; ?></div>
+        <div class="th-card-row"><div><h2>Aulas do curso</h2><p class="th-meta">Cada aula pode incluir materiais de apoio e acompanhar o progresso do aluno.</p></div><?php if (temPerfil('admin')): ?><a class="th-button" href="aulas.php?treinamento_id=<?php echo $id; ?>&novo=1">+ Cadastrar aula</a><?php endif; ?></div>
         <div class="th-list" style="margin-top:14px">
             <?php if (!$aulas): ?><p class="th-empty">Nenhuma aula disponível neste treinamento.</p><?php endif; ?>
             <?php foreach ($aulas as $aula): $feita = valorBooleano($aula['concluida']); ?>
                 <article class="th-card aula-linha <?php echo $feita ? 'concluida' : ''; ?>"><span class="aula-numero"><?php echo $feita ? '✓' : (int) $aula['ordem']; ?></span><div><h3><?php echo esc($aula['titulo']); ?></h3><p class="th-meta"><?php echo esc($aula['objetivo'] ?: 'Conteúdo disponível para estudo.'); ?> · <?php echo (int) $aula['duracao_min']; ?> min · <?php echo (int) $aula['total_materiais']; ?> material(is)</p></div><a class="th-button" href="aula-template.php?id=<?php echo (int) $aula['id']; ?>"><?php echo $feita ? 'Revisar' : 'Estudar'; ?> →</a></article>
             <?php endforeach; ?>
             <?php if (!temPerfil('admin')): foreach ($avaliacoes as $avaliacao): ?>
-                <article class="th-card aula-linha avaliacao-final"><span class="aula-numero" aria-hidden="true">✓</span><div><h3><?php echo esc($avaliacao['titulo']); ?></h3><p class="th-meta">Avaliação final da unidade curricular · Nota mínima <?php echo esc($avaliacao['nota_minima']); ?></p></div><a class="th-button" href="avaliacoes.php?id=<?php echo (int) $avaliacao['id']; ?>">Iniciar avaliação →</a></article>
+                <article class="th-card aula-linha avaliacao-final"><span class="aula-numero" aria-hidden="true">✓</span><div><h3><?php echo esc($avaliacao['titulo']); ?></h3><p class="th-meta">Avaliação final do curso · Nota mínima <?php echo esc($avaliacao['nota_minima']); ?></p></div><a class="th-button" href="avaliacoes.php?id=<?php echo (int) $avaliacao['id']; ?>">Iniciar avaliação →</a></article>
             <?php endforeach; endif; ?>
         </div>
     </section>
     <?php if (temPerfil('admin')): ?>
     <section class="th-panel avaliacoes-lista">
-        <div class="th-card-row"><h2>Avaliações</h2><a class="th-button th-button-secondary" href="avaliacoes.php?treinamento_id=<?php echo $id; ?>">Ver todas</a></div>
+        <div class="th-card-row"><h2>Avaliações do curso</h2><div class="th-actions"><a class="th-button th-button-secondary" href="avaliacoes.php?treinamento_id=<?php echo $id; ?>">Gerenciar</a><a class="th-button" href="avaliacoes.php?treinamento_id=<?php echo $id; ?>&novo=1#formulario">+ Criar avaliação</a></div></div>
         <?php if (!$avaliacoes): ?><p class="th-meta">Nenhuma avaliação disponível.</p><?php else: ?><div class="th-list" style="margin-top:12px"><?php foreach ($avaliacoes as $avaliacao): ?><div class="th-card th-card-row"><span><strong><?php echo esc($avaliacao['titulo']); ?></strong><small class="th-meta">Nota mínima <?php echo esc($avaliacao['nota_minima']); ?></small></span><a class="th-button" href="avaliacoes.php?id=<?php echo (int) $avaliacao['id']; ?>">Responder</a></div><?php endforeach; ?></div><?php endif; ?>
     </section>
     <?php endif; ?>

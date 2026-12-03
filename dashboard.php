@@ -42,16 +42,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && validarCsrf($_POST['csrf_token'] ??
 
 $tiposMetricas = [
     'usuarios' => 'Usuários',
-    'treinamentos' => 'Treinamentos',
+    'treinamentos' => 'Cursos',
     'aulas' => 'Aulas',
-    'pendentes' => 'Pendentes',
+    'areas' => 'Áreas',
     'materiais' => 'Materiais',
 ];
 $rotasMetricas = [
     'usuarios' => 'usuarios.php',
     'treinamentos' => 'treinamentos.php',
     'aulas' => 'aulas.php',
-    'pendentes' => 'suportes.php?status=pendente',
+    'areas' => 'areas.php',
     'materiais' => 'materiais.php',
 ];
 
@@ -59,6 +59,7 @@ try {
     $resumo = $pdo->query(
         "SELECT
             (SELECT COUNT(*) FROM usuarios WHERE ativo = TRUE) AS usuarios,
+            (SELECT COUNT(*) FROM areas) AS areas,
             (SELECT COUNT(*) FROM treinamentos) AS treinamentos,
             (SELECT COUNT(*) FROM aulas) AS aulas,
             (SELECT COUNT(*) FROM pedidos_suporte WHERE status <> 'resolvido') AS pendentes,
@@ -67,6 +68,7 @@ try {
             (SELECT COUNT(*) FROM logs_erros) AS total_erros"
     )->fetch() ?: [];
     $metricas = [
+        'areas' => (int) ($resumo['areas'] ?? 0),
         'usuarios' => (int) ($resumo['usuarios'] ?? 0),
         'treinamentos' => (int) ($resumo['treinamentos'] ?? 0),
         'aulas' => (int) ($resumo['aulas'] ?? 0),
@@ -345,6 +347,27 @@ foreach (array_slice($atividades, 0, 8) as $atividade) {
             line-height: 17px;
         }
 
+        .acao-admin {
+            display: inline-flex;
+            min-height: 40px;
+            align-items: center;
+            padding: 0 14px;
+            border: 1px solid var(--th-border, rgba(255,255,255,.1));
+            border-radius: 9px;
+            background: var(--escuro);
+            color: var(--texto);
+            font-weight: 700;
+            text-decoration: none;
+            transition: background .15s ease, transform .15s ease;
+        }
+
+        .acao-admin:hover,
+        .acao-admin:focus-visible {
+            background: var(--th-card-2, #29344a);
+            outline: 2px solid #6887df;
+            transform: translateY(-1px);
+        }
+
         .admin-grid {
             display: grid;
             grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -533,10 +556,18 @@ foreach (array_slice($atividades, 0, 8) as $atividade) {
             justify-content: center;
             border-radius: 12px;
             background: var(--escuro);
-            color: #f1f2f5;
+            color: var(--texto);
             font-size: 20px;
             font-weight: 700;
             text-decoration: none;
+        }
+
+        .suporte-pendentes-link {
+            width: 250px;
+            gap: 9px;
+            padding: 0 12px;
+            font-size: 17px;
+            text-align: center;
         }
 
         .erro-acao {
@@ -665,6 +696,17 @@ foreach (array_slice($atividades, 0, 8) as $atividade) {
             <?php endforeach; ?>
         </nav>
 
+        <section class="admin-box" aria-labelledby="acoes-conteudo-titulo" style="margin:0 0 22px;padding:16px 20px">
+            <h2 id="acoes-conteudo-titulo" class="box-titulo" style="margin:0 0 12px">Criar conteúdo</h2>
+            <div style="display:flex;flex-wrap:wrap;gap:10px">
+                <a class="acao-admin" href="areas.php?novo=1#formulario">＋ Criar área</a>
+                <a class="acao-admin" href="treinamentos.php?novo=1#formulario">＋ Criar curso</a>
+                <a class="acao-admin" href="aulas.php?novo=1#formulario">＋ Criar aula</a>
+                <a class="acao-admin" href="materiais.php#formulario">＋ Adicionar material</a>
+                <a class="acao-admin" href="avaliacoes.php?novo=1#formulario">＋ Criar avaliação</a>
+            </div>
+        </section>
+
         <section class="admin-grid" aria-label="Resumo administrativo">
             <section class="admin-box atividades-box">
                 <h2 class="box-titulo">Atividades recentes</h2>
@@ -739,9 +781,9 @@ foreach (array_slice($atividades, 0, 8) as $atividade) {
                 <?php if (!$avaliacoesRecentes): ?><p class="avaliacao-vazio">Nenhuma avaliação respondida.</p><?php else: ?><div class="avaliacao-lista"><?php foreach ($avaliacoesRecentes as $avaliacao): ?><article class="avaliacao-item"><strong><?php echo esc($avaliacao['nome']); ?></strong><span><?php echo esc($avaliacao['titulo']); ?></span><span><?php echo number_format((float) $avaliacao['nota'], 1, ',', ''); ?> · <?php echo valorBooleano($avaliacao['aprovado']) ? 'Aprovado' : 'Reprovado'; ?></span></article><?php endforeach; ?></div><?php endif; ?>
             </section>
 
-            <section class="admin-box rodape-box" aria-label="Log de erros">
+            <section class="admin-box rodape-box" aria-label="Ações administrativas">
                 <div class="erro-acao"><a class="erros-link" href="logs-erros.php">Log de erros</a><?php if ($totalErros > 0): ?><span class="erro-badge" aria-label="<?php echo $totalErros; ?> erros registrados"><?php echo $totalErros; ?></span><?php endif; ?></div>
-                <a class="rodape-vazio cadastro-admin-link" href="admin-cadastrar-usuario.php" aria-label="Cadastrar usuário">Cadastrar cliente</a>
+                <a class="rodape-vazio suporte-pendentes-link" href="suportes.php?status=pendente" aria-label="Ver pedidos de suporte pendentes">Pedidos de suporte pendentes<?php if (($metricas['pendentes'] ?? 0) > 0): ?><span class="erro-badge" aria-label="<?php echo (int) $metricas['pendentes']; ?> pedidos pendentes"><?php echo (int) $metricas['pendentes']; ?></span><?php endif; ?></a>
                 <a class="rodape-vazio cadastro-admin-link" href="avaliacoes.php" aria-label="Gerenciar avaliações">Avaliações</a>
             </section>
         </section>

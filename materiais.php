@@ -8,6 +8,7 @@ $ehAdmin = true;
 $erro = '';
 $mensagem = '';
 $aulaSelecionada = (int) ($_GET['aula_id'] ?? $_POST['aula_id'] ?? 0);
+$materialId = max(0, (int) ($_GET['editar'] ?? $_POST['material_id'] ?? 0));
 
 function rotuloMaterial(string $tipo): string
 {
@@ -28,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $acao = (string) ($_POST['acao'] ?? '');
     if (!validarCsrf($_POST['csrf_token'] ?? null)) {
         $erro = 'A solicitação expirou. Atualize a página e tente novamente.';
-    } elseif ($acao === 'adicionar') {
+    } elseif (in_array($acao, ['adicionar', 'salvar'], true)) {
         $nome = trim((string) ($_POST['nome'] ?? ''));
         $arquivo = trim((string) ($_POST['arquivo'] ?? ''));
         $tipo = (string) ($_POST['tipo'] ?? 'link');
@@ -52,11 +53,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$aula) {
                     $erro = 'A aula selecionada não existe.';
                 } else {
-                    $stmt = $pdo->prepare('INSERT INTO materiais (aula_id, nome, arquivo, tipo, tamanho_kb) VALUES (?, ?, ?, ?, 0)');
-                    $stmt->execute([$aulaSelecionada, $nome, $arquivo, $tipo]);
-                    $stmt = $pdo->prepare("INSERT INTO atividades (usuario_id, acao, descricao) VALUES (?, 'cadastrou o material', ?)");
-                    $stmt->execute([(int) $_SESSION['usuario_id'], $nome]);
-                    redirecionar('materiais.php?aula_id=' . $aulaSelecionada . '&salvo=1');
+                    if ($acao === 'salvar' && $materialId > 0) {
+                        $stmt = $pdo->prepare('UPDATE materiais SET aula_id = ?, nome = ?, arquivo = ?, tipo = ? WHERE id = ?');
+                        $stmt->execute([$aulaSelecionada, $nome, $arquivo, $tipo, $materialId]);
+                        $acaoLog = 'editou o material';
+                        $estado = 'atualizado=1';
+                    } else {
+                        $stmt = $pdo->prepare('INSERT INTO materiais (aula_id, nome, arquivo, tipo, tamanho_kb) VALUES (?, ?, ?, ?, 0)');
+                        $stmt->execute([$aulaSelecionada, $nome, $arquivo, $tipo]);
+                        $acaoLog = 'cadastrou o material';
+                        $estado = 'salvo=1';
+                    }
+                    $stmt = $pdo->prepare('INSERT INTO atividades (usuario_id, acao, descricao) VALUES (?, ?, ?)');
+                    $stmt->execute([(int) $_SESSION['usuario_id'], $acaoLog, $nome]);
+                    redirecionar('materiais.php?aula_id=' . $aulaSelecionada . '&' . $estado);
                 }
             } catch (Throwable $e) {
                 error_log('TrainHub material creation failed: ' . $e->getMessage());
@@ -94,6 +104,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if (isset($_GET['salvo'])) {
     $mensagem = 'Material cadastrado com sucesso.';
 }
+if (isset($_GET['atualizado'])) {
+    $mensagem = 'Material atualizado com sucesso.';
+}
 
 $aulas = $pdo->query(
     'SELECT a.id, a.titulo, t.titulo AS treinamento_titulo FROM aulas a JOIN treinamentos t ON t.id = a.treinamento_id ORDER BY t.titulo, a.ordem, a.id'
@@ -103,6 +116,13 @@ $materiais = $pdo->query(
      FROM materiais m JOIN aulas a ON a.id = m.aula_id JOIN treinamentos t ON t.id = a.treinamento_id
      ORDER BY t.titulo, a.ordem, m.nome'
 )->fetchAll();
+$materialEdicao = ['id' => 0, 'aula_id' => $aulaSelecionada, 'nome' => '', 'arquivo' => '', 'tipo' => 'link'];
+if ($materialId > 0) {
+    $stmt = $pdo->prepare('SELECT id, aula_id, nome, arquivo, tipo FROM materiais WHERE id = ? LIMIT 1');
+    $stmt->execute([$materialId]);
+    $materialEdicao = $stmt->fetch() ?: $materialEdicao;
+    $aulaSelecionada = (int) $materialEdicao['aula_id'];
+}
 ?><!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -131,7 +151,9 @@ $materiais = $pdo->query(
         .material-info strong, .material-info span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         .material-info span { margin-top:5px; color:var(--secundario); font-size:12px; }
         .material-acoes { display:flex; flex:0 0 auto; align-items:center; gap:8px; }
-        .abrir, button { border:0; border-radius:7px; padding:8px 11px; background:var(--azul); color:#fff; font:inherit; font-size:12px; font-weight:700; text-decoration:none; cursor:pointer; }
+        .painel { scroll-margin-top:18px; }
+        .abrir, .editar, button { border:0; border-radius:7px; padding:8px 11px; background:var(--azul); color:#fff; font:inherit; font-size:12px; font-weight:700; text-decoration:none; cursor:pointer; }
+        .editar { background:#46536b; }
         button:hover, .abrir:hover { background:#436bc7; }
         .remover { background:#5e2932; }
         .formulario { display:grid; gap:13px; margin-top:15px; }
@@ -175,6 +197,7 @@ $materiais = $pdo->query(
                                 <div class="material-acoes">
                                     <a class="abrir" href="<?php echo esc($material['arquivo']); ?>" target="_blank" rel="noopener noreferrer">Abrir</a>
                                     <?php if ($ehAdmin): ?>
+                                        <a class="editar" href="materiais.php?editar=<?php echo (int) $material['id']; ?>&aula_id=<?php echo (int) $material['aula_id']; ?>#formulario">Editar</a>
                                         <form method="post">
                                             <?php echo csrfInput(); ?>
                                             <input type="hidden" name="acao" value="excluir">
@@ -189,11 +212,12 @@ $materiais = $pdo->query(
                 <?php endif; ?>
             </section>
             <?php if ($ehAdmin): ?>
-                <section class="painel">
-                    <h2>Novo material</h2>
+                <section class="painel" id="formulario">
+                    <h2><?php echo $materialId > 0 ? 'Editar material' : 'Novo material'; ?></h2>
                     <form class="formulario" method="post">
                         <?php echo csrfInput(); ?>
-                        <input type="hidden" name="acao" value="adicionar">
+                        <input type="hidden" name="acao" value="<?php echo $materialId > 0 ? 'salvar' : 'adicionar'; ?>">
+                        <input type="hidden" name="material_id" value="<?php echo (int) $materialEdicao['id']; ?>">
                         <label for="aula_id">Aula
                             <select id="aula_id" name="aula_id" required>
                                 <option value="">Selecione a aula</option>
@@ -203,16 +227,17 @@ $materiais = $pdo->query(
                             </select>
                         </label>
                         <label for="nome">Nome do material
-                            <input id="nome" name="nome" type="text" maxlength="200" placeholder="Ex.: Apostila da aula" required>
+                            <input id="nome" name="nome" type="text" maxlength="200" placeholder="Ex.: Apostila da aula" value="<?php echo esc($materialEdicao['nome']); ?>" required>
                         </label>
                         <label for="tipo">Tipo
-                            <select id="tipo" name="tipo" required><option value="pdf">PDF</option><option value="video">Vídeo</option><option value="link" selected>Link</option><option value="outro">Outro</option></select>
+                            <select id="tipo" name="tipo" required><?php foreach (['pdf' => 'PDF', 'video' => 'Vídeo', 'link' => 'Link', 'outro' => 'Outro'] as $valorTipo => $rotuloTipo): ?><option value="<?php echo esc($valorTipo); ?>" <?php echo $materialEdicao['tipo'] === $valorTipo ? 'selected' : ''; ?>><?php echo esc($rotuloTipo); ?></option><?php endforeach; ?></select>
                         </label>
                         <label for="arquivo">Link do material
-                            <input id="arquivo" name="arquivo" type="url" maxlength="300" placeholder="https://..." required>
+                            <input id="arquivo" name="arquivo" type="url" maxlength="300" placeholder="https://..." value="<?php echo esc($materialEdicao['arquivo']); ?>" required>
                         </label>
-                        <button type="submit">Salvar material</button>
+                        <button type="submit"><?php echo $materialId > 0 ? 'Salvar alterações' : 'Salvar material'; ?></button>
                     </form>
+                    <?php if ($materialId > 0): ?><a class="editar" style="display:inline-block;margin-top:10px" href="materiais.php?aula_id=<?php echo $aulaSelecionada; ?>">Cancelar edição</a><?php endif; ?>
                 </section>
             <?php endif; ?>
         </div>
