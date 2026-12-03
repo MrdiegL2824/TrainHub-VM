@@ -71,6 +71,8 @@ try {
         @media(max-width:850px){.conteudo{width:calc(100% - 32px)}.cursos,.grade-areas{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-link{right:70px}}
         @media(max-width:560px){.conteudo{padding-top:18px}.cartao{padding:12px 14px 20px}.secao-topo{align-items:flex-start;flex-direction:column}.filtros{width:100%}.busca{flex:1;width:auto}.cursos,.grade-areas{grid-template-columns:1fr}.dashboard-link{left:50%;right:auto;transform:translateX(-50%)}}
         .logo img{opacity:1;filter:brightness(1.75) saturate(1.35) contrast(1.1)}
+        /* O anel acompanha o mesmo percentual calculado a partir das aulas concluídas. */
+        .progresso{border:0;background:radial-gradient(farthest-side,var(--escuro) calc(100% - 4px),transparent calc(100% - 3px)),conic-gradient(#1747ff var(--percent,0%),#aeb1b8 0)}
         .icone-lista{width:20px;height:24px;padding:0;border:0;border-radius:4px;background:transparent;color:#dbe2ee;text-align:center;line-height:24px;font-size:16px;cursor:pointer}
         .icone-lista:hover,.icone-lista:focus-visible{color:#fff;background:rgba(255,255,255,.08);outline:1px solid rgba(219,226,238,.35);outline-offset:1px}
         .grade-areas.layout-lista{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}
@@ -102,7 +104,7 @@ try {
                 <?php
                 $totalAulas = (int) $curso['total_aulas'];
                 $concluidas = (int) $curso['aulas_concluidas'];
-                $percentual = $totalAulas > 0 ? (int) round(($concluidas / $totalAulas) * 100) : 0;
+                $percentual = $totalAulas > 0 ? max(0, min(100, (int) round(($concluidas / $totalAulas) * 100))) : 0;
                 if ($curso['status'] === 'arquivado') { $status = 'encerrado'; $rotulo = 'Encerrado'; }
                 elseif ($percentual >= 100) { $status = 'concluido'; $rotulo = 'Concluído'; }
                 elseif ($percentual > 0) { $status = 'andamento'; $rotulo = 'Em andamento'; }
@@ -114,7 +116,7 @@ try {
                 $dataInicio = !empty($curso['data_inicio']) ? date('d/m/Y', strtotime((string) $curso['data_inicio'])) : 'a definir';
                 $dataFim = !empty($curso['data_fim']) ? date('d/m/Y', strtotime((string) $curso['data_fim'])) : 'a definir';
                 ?>
-                <article class="curso item-curso" data-status="<?php echo esc($status); ?>" data-busca="<?php echo esc(mb_strtolower($curso['titulo'] . ' ' . $curso['area_nome'])); ?>"><div class="curso-capa"><a class="curso-titulo" href="<?php echo esc($cursoDetalheUrl); ?>"><h2><?php echo esc($curso['titulo']); ?></h2></a><span class="progresso <?php echo $percentual === 0 ? 'zero' : ''; ?>"><?php echo $percentual; ?>%</span></div><div class="curso-rodape"><span class="<?php echo esc($status); ?>"><?php echo esc($rotulo); ?></span><a href="<?php echo esc($cursoUrl); ?>"><?php echo $curso['ultima_aula_id'] ? 'Continuar →' : 'Abrir →'; ?></a></div><div class="curso-detalhes"><span><?php echo esc($curso['carga_horaria']); ?>h</span><span>Começa: <?php echo esc($dataInicio); ?></span><span>Termina: <?php echo esc($dataFim); ?></span></div></article>
+                <article class="curso item-curso" data-status="<?php echo esc($status); ?>" data-busca="<?php echo esc(mb_strtolower($curso['titulo'] . ' ' . $curso['area_nome'])); ?>"><div class="curso-capa"><a class="curso-titulo" href="<?php echo esc($cursoDetalheUrl); ?>"><h2><?php echo esc($curso['titulo']); ?></h2></a><span class="progresso <?php echo $percentual === 0 ? 'zero' : ''; ?>" style="--percent:<?php echo max(0, min(100, $percentual)); ?>%" aria-label="<?php echo $percentual; ?>% concluído"><?php echo $percentual; ?>%</span></div><div class="curso-rodape"><span class="<?php echo esc($status); ?>"><?php echo esc($rotulo); ?></span><a href="<?php echo esc($cursoUrl); ?>"><?php echo $curso['ultima_aula_id'] ? 'Continuar →' : 'Abrir →'; ?></a></div><div class="curso-detalhes"><span><?php echo esc($curso['carga_horaria']); ?>h</span><span>Começa: <?php echo esc($dataInicio); ?></span><span>Termina: <?php echo esc($dataFim); ?></span></div></article>
             <?php endforeach; ?>
         </div>
     </section>
